@@ -1,8 +1,14 @@
-version: "3.8"
-
 services:
   web:
     build: .
+    container_name: erudits-web
     ports:
-      - "3000:80"
-    restart: always
+      # nginx:alpine listens on 80 inside the container, not 85
+      - "3005:80"
+    restart: unless-stopped
+    networks:
+      - erudits-network
+
+networks:
+  erudits-network:
+    name: erudits-network
