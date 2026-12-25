@@ -8,14 +8,14 @@ services:
         container_name: api-app
         ports:
             # the php:8.2-apache image listens on 80 inside the container, not 85
-            - "3005:80"
+            - "127.0.0.1:3005:80"
         restart: unless-stopped
         volumes:
             - .:/var/www/html
             - storage:/var/www/html/storage
         environment:
             APP_ENV: production
-            APP_DEBUG: true
+            APP_DEBUG: "false"
             DB_CONNECTION: mysql
             DB_HOST: db
             DB_PORT: 3307
@@ -36,7 +36,7 @@ services:
             MYSQL_ROOT_PASSWORD: root
         ports:
             # mysqld is started with --port=3307 below, so the container side must be 3307
-            - "3305:3307"
+            - "127.0.0.1:3305:3307"
         restart: unless-stopped
         volumes:
             - db_data:/var/lib/mysql
@@ -47,13 +47,11 @@ services:
         image: phpmyadmin:latest
         ports:
             # the phpmyadmin image listens on 80 inside the container, not 85
-            - "8085:80"
+            - "127.0.0.1:8085:80"
         restart: unless-stopped
         environment:
             PMA_HOST: db
             PMA_PORT: 3307
-            PMA_USER: root
-            PMA_PASSWORD: root
         networks:
             - erudits-network
 
@@ -62,14 +60,14 @@ services:
         ports:
             # soketi listens on its default internal ports 6001 (websockets) and 9601 (metrics),
             # host side stays 6005/9605 to match the Cloudflare Tunnel config and the other reserved ports
-            - "6005:6001"
-            - "9605:9601"
+            - "127.0.0.1:6005:6001"
+            - "127.0.0.1:9605:9601"
         restart: unless-stopped
         environment:
-            SOKETI_DEBUG: "1"
-            SOKETI_DEFAULT_APP_ID: "app-id"
-            SOKETI_DEFAULT_APP_KEY: "app-key"
-            SOKETI_DEFAULT_APP_SECRET: "app-secret"
+            SOKETI_DEBUG: "0"
+            SOKETI_DEFAULT_APP_ID: "${PUSHER_APP_ID}"
+            SOKETI_DEFAULT_APP_KEY: "${PUSHER_APP_KEY}"
+            SOKETI_DEFAULT_APP_SECRET: "${PUSHER_APP_SECRET}"
         networks:
             - erudits-network
 

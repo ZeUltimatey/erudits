@@ -4,7 +4,7 @@ services:
     container_name: erudits-web
     ports:
       # nginx:alpine listens on 80 inside the container, not 85
-      - "3005:80"
+      - "127.0.0.1:3010:80"
     restart: unless-stopped
     networks:
       - erudits-network
