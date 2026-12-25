@@ -28,8 +28,13 @@ RUN chown -R www-data:www-data /var/www/html \
 # Update Apache DocumentRoot to the Laravel public directory
 RUN sed -i 's|DocumentRoot /var/www/html|DocumentRoot /var/www/html/public|' /etc/apache2/sites-available/000-default.conf
 
-# Enable Apache mod_rewrite
-RUN a2enmod rewrite
+# Enable Apache mod_rewrite and mod_headers
+RUN a2enmod rewrite headers
+
+# Security headers, and hide the Apache/PHP versions
+COPY docker/security-headers.conf /etc/apache2/conf-available/security-headers.conf
+RUN a2enconf security-headers \
+    && echo "expose_php = Off" > /usr/local/etc/php/conf.d/zz-security.ini
 
 # Expose port 80
 EXPOSE 80
