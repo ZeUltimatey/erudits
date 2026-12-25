@@ -55,6 +55,8 @@ class QuestionController extends Controller
      */
     public function store(QuestionRequest $request)
     {
+        $this->authorizeRound($request->input('round_id'));
+
         $validated = $request->validated();
 
         $questionCount = Question::where('round_id', $request->round_id)->count();
@@ -78,6 +80,8 @@ class QuestionController extends Controller
      */
     public function show(string $id)
     {
+        $this->authorizeQuestion($id);
+
         $question = Question::findOrFail($id);
 
         return response()->json($question, 200);
@@ -95,6 +99,7 @@ class QuestionController extends Controller
         $round = Round::findOrFail($question->round_id);
 
         $this->authorize('manage', Game::findOrFail($round->game_id));
+        $this->authorizeRound($request->input('round_id'));
 
         $validated = $request->validated();
         $answers = $validated['answers'];

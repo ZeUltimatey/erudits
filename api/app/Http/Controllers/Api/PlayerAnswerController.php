@@ -128,6 +128,8 @@ class PlayerAnswerController extends Controller
 
     public function getInstanceAnswers(string $gameInstanceId)
     {   
+        $this->authorizeInstance($gameInstanceId);
+
         Log::info('Getting answers for game instance ' . $gameInstanceId);
         try{
             $instancePlayers = Player::where('instance_id', $gameInstanceId)->get();
@@ -192,6 +194,8 @@ class PlayerAnswerController extends Controller
      */
     public function update(PlayerAnswerRequest $request)
     {
+        $this->authorizePlayers($request->input('player_id'));
+
         $playerAnswer = PlayerAnswer::where('question_id', $request->question_id)->where('player_id', $request->player_id);
 
         if($playerAnswer->exists()) {

@@ -45,6 +45,11 @@ class RoundController extends Controller
     {
         $this->authorize('manage', Game::findOrFail($request->game_id));
 
+        // Saving over an existing round also needs ownership of the game it is in now.
+        if (Round::whereKey($request->input('id'))->exists()) {
+            $this->authorizeRound($request->input('id'));
+        }
+
         $existingRound = Round::find($request->id);
         if($existingRound) {
             $validated = $request->validated();        
@@ -65,6 +70,8 @@ class RoundController extends Controller
      */
     public function show(string $id)
     {
+        $this->authorizeRound($id);
+
         $round = Round::findOrFail($id);
 
         return response()->json($round, 200);
@@ -72,6 +79,8 @@ class RoundController extends Controller
 
     public function roundsByGame(string $gameId)
     {
+        $this->authorizeGame($gameId);
+
         $rounds = Round::withCount('questions')->where('game_id', $gameId)->get();
 
         return response()->json(['rounds' => $rounds], 200);
@@ -86,6 +95,7 @@ class RoundController extends Controller
         $round = Round::findOrFail($id);
         
         $this->authorize('manage', Game::findOrFail($round->game_id));
+        $this->authorizeGame($request->input('game_id'));
 
         $validated = $request->validated();        
         $round->update($validated);

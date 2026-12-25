@@ -19,6 +19,8 @@ class BuzzerController extends Controller
 {
 
     public function initialize(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         $instance = GameInstance::find($request->instance_id);
         $instance->buzzers_mode = 1;
         $instance->save();
@@ -28,6 +30,8 @@ class BuzzerController extends Controller
     }
 
     public function deinitialize(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         $instance = GameInstance::find($request->instance_id);
         $instance->buzzers_mode = 0;
         $instance->save();
@@ -73,6 +77,8 @@ class BuzzerController extends Controller
     
 
     public function deactivateAll(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         $buzzers = Buzzer::where('instance_id', $request->instance_id)->get();
         $instance = GameInstance::find($request->instance_id);
         if($instance->buzzers_mode == 0) {
@@ -96,6 +102,9 @@ class BuzzerController extends Controller
     }
 
     public function toggleBuzzers(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+        $this->authorizePlayers($request->input('player_id'), $request->input('instance_id'));
+
         $instance = GameInstance::find($request->instance_id);
         if($instance->buzzers_mode == 0) {
             return response()->json(['message' => 'Buzzers are not initialized']);

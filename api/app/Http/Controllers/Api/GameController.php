@@ -78,6 +78,8 @@ class GameController extends Controller
     }
 
     public function sidebar(string $id) {
+        $this->authorizeGame($id);
+
         $game = Game::findOrFail($id);
         $rounds = $game->rounds()->get();
         $questions = collect();
@@ -109,14 +111,17 @@ class GameController extends Controller
      */
     public function store(GameRequest $request)
     {
+        // The owner is always the signed-in user, never the user_id the client sends.
+        $validated = array_merge($request->validated(), ['user_id' => $request->user()->id]);
+
         $existingGame = Game::find($request->id);
         if($existingGame) {
-            $validated = $request->validated();        
+            $this->authorize('manage', $existingGame);
             $existingGame->update($validated);
             return response()->json(['message' => 'Game successfully saved.'], 200);
         }
 
-        $game = Game::create($request->validated());
+        $game = Game::create($validated);
 
         return response()->json(['message' => 'Game successfully created.', 'game' => $game], 201);    }
 
@@ -125,6 +130,8 @@ class GameController extends Controller
      */
     public function show(string $id)
     {
+        $this->authorizeGame($id);
+
         $game = Game::findOrFail($id);
         return response()->json(['game' => $game], 200);
     }
@@ -137,7 +144,7 @@ class GameController extends Controller
         $this->authorize('manage', Game::findOrFail($id));
 
         $game = Game::findOrFail($id);
-        $game->update($request->validated());
+        $game->update(collect($request->validated())->except('user_id')->all());
         
         return response()->json(['message' => 'Game successfully updated.', 'game' => $game], 200);    }
 
@@ -155,6 +162,8 @@ class GameController extends Controller
     }
 
     public function duplicate(string $game_id) {
+        $this->authorizeGame($game_id);
+
         try {
             $originalGame = Game::findOrFail($game_id);
 

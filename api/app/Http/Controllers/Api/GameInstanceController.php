@@ -87,6 +87,8 @@ class GameInstanceController extends PlayerAnswerController
 
     public function activate(GameInstanceRequest $request)
     {
+        $this->authorizeGame($request->input('game_id'));
+
         Log::info("Activating game instance with game id".$request->game_id);
         try{
             $validated = $request->validated();
@@ -127,6 +129,8 @@ class GameInstanceController extends PlayerAnswerController
 
     public function status(string $gameId)
     {
+        $this->authorizeGame($gameId);
+
         $gameInstance = GameInstance::where('gameId', $gameId)->first();
         if ($gameInstance) {
             return response()->json(['status' => $gameInstance->is_active], 200);
@@ -177,6 +181,8 @@ class GameInstanceController extends PlayerAnswerController
 
     public function questionInfo(string $instanceId)
     {
+        $this->authorizeInstance($instanceId);
+
         Log::info("Getting question info for instance".$instanceId);
         try{
             $gameInstance = GameInstance::findOrFail($instanceId);
@@ -225,6 +231,8 @@ class GameInstanceController extends PlayerAnswerController
     
     public function instanceGame(Request $request, string $id)
     {
+        $this->authorizeInstance($id);
+
         $gameInstance = GameInstance::findOrFail($id);
         $game = Game::where('id', $gameInstance->game_id)->first();
         $gameController = new GameController();
@@ -288,6 +296,8 @@ class GameInstanceController extends PlayerAnswerController
     }
 
     public function nextRound(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         Log::info("Starting next round in instance ".$request->instance_id);
         try{
             $gameInstance = GameInstance::findOrFail($request->instance_id);
@@ -327,6 +337,8 @@ class GameInstanceController extends PlayerAnswerController
     
 
     public function previousRound(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         Log::info("Starting previous round in instance ".$request->instance_id);
         try{
             $gameInstance = GameInstance::findOrFail($request->instance_id);
@@ -361,6 +373,8 @@ class GameInstanceController extends PlayerAnswerController
     }
 
     public function nextQuestion(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         Log::info("Starting next question in instance ".$request->instance_id);
         try{
             $gameInstance = GameInstance::findOrFail($request->instance_id);
@@ -427,6 +441,8 @@ class GameInstanceController extends PlayerAnswerController
     }
 
     public function previousQuestion (Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         Log::info("Starting previous question in instance ".$request->instance_id);
         try{
             $gameInstance = GameInstance::findOrFail($request->instance_id);
@@ -492,6 +508,8 @@ class GameInstanceController extends PlayerAnswerController
     }
     
     public function gameControl(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+
         Log::info("Executing game control command ".$request->command." for instance ".$request->instance_id);
         try{
             $command = $request->input('command');
@@ -519,6 +537,9 @@ class GameInstanceController extends PlayerAnswerController
     }
 
     public function tiebreak(Request $request) {
+        $this->authorizeInstance($request->input('instance_id'));
+        $this->authorizePlayers($request->input('player_ids', []), $request->input('instance_id'));
+
         Log::info("Starting tiebreak in instance ".$request->instance_id);
         try{
             $tiedPlayers = Player::whereIn('id', $request->player_ids)->get();

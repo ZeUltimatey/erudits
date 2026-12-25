@@ -47,11 +47,15 @@ class PlayerController extends Controller
      */
     public function index(Request $request, string $instanceId)
     {
+        $this->authorizeInstance($instanceId);
+
         $players = Player::where('instance_id', $instanceId)->get();
         return response()->json(['players' => $players], 200);
     }
 
     public function disqualify(Request $request) {
+        $this->authorizePlayers($request->input('player_ids'));
+
         $players = explode(',', $request->player_ids);
 
         Log::info('Disqualifying players ' . $request->player_ids);
@@ -71,6 +75,8 @@ class PlayerController extends Controller
     }
 
     public function requalify(Request $request) {
+        $this->authorizePlayers($request->input('player_ids'));
+
 
         $players = explode(',', $request->player_ids);
 
@@ -91,6 +97,8 @@ class PlayerController extends Controller
     }
 
     public function adjustPoints(Request $request) {
+        $this->authorizePlayers($request->input('player_id'));
+
         $player = Player::where('id', $request->player_id)->first();
         if($player) {
             $player->points = $player->points + $request->amount;
@@ -161,6 +169,8 @@ class PlayerController extends Controller
      */
     public function destroy(string $ids)
     {
+        $this->authorizePlayers($ids);
+
         $playerIds = explode(',', $ids);
         Log::info('Deleting players ' . $ids);
         foreach ($playerIds as $id) {
