@@ -34,7 +34,7 @@ class RefreshPlayersEvent implements ShouldBroadcast
      */
     public function broadcastOn(): array
     {
-        return [new Channel("refresh-players.{$this->instanceId}")];
+        return [new PrivateChannel("refresh-players.{$this->instanceId}")];
     }
 
     public function broadcastAs()

@@ -40,7 +40,7 @@ class TiebreakEvent implements ShouldBroadcast
      */
     public function broadcastOn(): array
     {
-        return [new Channel("player.{$this->playerId}")];
+        return [new PrivateChannel("player.{$this->playerId}")];
     }
 
     public function broadcastAs()

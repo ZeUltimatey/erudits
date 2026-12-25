@@ -40,6 +40,8 @@ class PlayerAnswerController extends Controller
      */
     public function store(PlayerAnswerRequest $request)
     {
+        $this->authorizePlayerToken($request, $request->input('player_id'));
+
         Log::info('Storing player answer for player ' . $request->player_id . ' and question ' . $request->question_id);
         try{
             $validated = $request->validated();

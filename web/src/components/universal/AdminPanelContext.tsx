@@ -125,9 +125,9 @@ export const AdminPanelProvider = ({ children }: { children: ReactNode }) => {
   }, [instanceId]);
 
   useEffect(() => {
-    const gameChannel = echo.channel(`game.${instanceId}`);
-    const playerChannel = echo.channel(`refresh-players.${instanceId}`);
-    const tiebreakAnswerChannel = echo.channel(`tiebreak-answer.${instanceId}`);
+    const gameChannel = echo.private(`game.${instanceId}`);
+    const playerChannel = echo.private(`refresh-players.${instanceId}`);
+    const tiebreakAnswerChannel = echo.private(`tiebreak-answer.${instanceId}`);
 
     gameChannel.listen(".game-control-event", () => {
       fetchQuestionInfo();

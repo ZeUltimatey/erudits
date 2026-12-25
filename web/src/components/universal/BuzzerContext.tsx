@@ -37,7 +37,7 @@ export const BuzzerProvider = ({ children }: { children: ReactNode }) => {
   const { setPlayers } = useAdminPanel();
 
   useEffect(() => {
-    const gameChannel = echo.channel(`buzzer.${instanceId}`);
+    const gameChannel = echo.private(`buzzer.${instanceId}`);
 
     gameChannel.listen(".buzzer-event", (data: any) => {
       setBuzzedPlayer({

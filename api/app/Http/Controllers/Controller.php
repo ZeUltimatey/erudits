@@ -55,6 +55,24 @@ class Controller extends BaseController
     }
 
     /**
+     * The request must carry the secret token issued to this player on join,
+     * in the X-Player-Token header.
+     */
+    protected function authorizePlayerToken(\Illuminate\Http\Request $request, ?string $playerId): Player
+    {
+        $player = Player::findOrFail($playerId);
+        $token = (string) $request->header('X-Player-Token', '');
+
+        abort_unless(
+            $player->token_hash && $token !== '' && hash_equals($player->token_hash, hash('sha256', $token)),
+            403,
+            'Invalid player token.'
+        );
+
+        return $player;
+    }
+
+    /**
      * Every player must exist and belong to an instance of a game the user owns.
      * With $instanceId, they must also all belong to that instance.
      */

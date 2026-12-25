@@ -20,8 +20,8 @@ services:
             DB_HOST: db
             DB_PORT: 3307
             DB_DATABASE: erudits
-            DB_USERNAME: root
-            DB_PASSWORD: root
+            DB_USERNAME: "${DB_USERNAME}"
+            DB_PASSWORD: "${DB_PASSWORD}"
         depends_on:
             - db
         networks:
@@ -33,7 +33,7 @@ services:
         command: --port=3307
         environment:
             MYSQL_DATABASE: erudits
-            MYSQL_ROOT_PASSWORD: root
+            MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD}"
         ports:
             # mysqld is started with --port=3307 below, so the container side must be 3307
             - "127.0.0.1:3305:3307"

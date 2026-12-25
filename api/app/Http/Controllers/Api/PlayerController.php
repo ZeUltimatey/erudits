@@ -27,15 +27,20 @@ class PlayerController extends Controller
             }
             $validated = $request->validated();
 
-            $player = Player::create([
+            // Secret proving this browser is this player. Only its hash is stored.
+            $token = Str::random(48);
+
+            $player = new Player([
                 'id' => Str::uuid()->toString(),
                 'player_name' => $validated['player_name'],
                 'instance_id' => $validated['instance_id'],
             ]);
+            $player->token_hash = hash('sha256', $token);
+            $player->save();
 
             broadcast(new RefreshPlayersEvent($request->instance_id, $player));
 
-            return response()->json(['message' => 'Player created successfully.', 'id' => $player['id']], 201);
+            return response()->json(['message' => 'Player created successfully.', 'id' => $player['id'], 'token' => $token], 201);
         }
         catch(Exception $e) {
             Log::error('Error while creating player ' . $request->player_name . ' for instance ' . $request->instance_id . ': ' . $e->getMessage());
@@ -110,6 +115,8 @@ class PlayerController extends Controller
     }
 
     public function finishRound(Request $request) {
+        $this->authorizePlayerToken($request, $request->input('player_id'));
+
         $player = Player::find($request->player_id);
         if($player) {
             $player->round_finished = true;
@@ -138,8 +145,10 @@ class PlayerController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
+        $this->authorizePlayerToken($request, $id);
+
         $player = Player::findOrFail($id);
         if($player) {
             $instance = GameInstance::where('id', $player->instance_id)->first(['started_at', 'game_started', 'buzzers_mode']);

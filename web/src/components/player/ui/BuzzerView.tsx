@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { constants } from "../../../constants";
 import { PlayerLocalStorage } from "../enum/PlayerLocalStorage";
 import { usePlayer } from "../../universal/PlayerContext";
+import { playerHeaders } from "../../../playerAuth";
 export const BuzzerView = () => {
   const { buzzerEnabled, setBuzzerEnabled } = usePlayer();
 
@@ -20,9 +21,7 @@ export const BuzzerView = () => {
     const response = await fetch(`${constants.baseApiUrl}/buzz`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${localStorage.getItem(
-          constants.localStorage.TOKEN
-        )}`,
+        ...playerHeaders(),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

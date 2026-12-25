@@ -29,7 +29,7 @@ class GameControlEvent implements ShouldBroadcast
 
     public function broadcastOn()
     {
-        return [new Channel("game.{$this->instanceId}")];
+        return [new PrivateChannel("game.{$this->instanceId}")];
     }
 
     public function broadcastAs()

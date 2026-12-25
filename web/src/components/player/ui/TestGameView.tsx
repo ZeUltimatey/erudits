@@ -7,6 +7,7 @@ import { OpenAnswer } from "./OpenAnswer";
 import { PlayerLocalStorage } from "../enum/PlayerLocalStorage";
 import { useConfirmation } from "../../universal/ConfirmationWindowContext";
 import { constants } from "../../../constants";
+import { playerHeaders } from "../../../playerAuth";
 
 export const TestGameView = () => {
   const [viewImage, setViewImage] = useState(false);
@@ -87,6 +88,7 @@ export const TestGameView = () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...playerHeaders(),
         },
         body: JSON.stringify({
           player_id: playerId,

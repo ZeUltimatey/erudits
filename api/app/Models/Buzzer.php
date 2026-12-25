@@ -21,7 +21,7 @@ class Buzzer extends Model
     ];
     
     public function instance(): BelongsTo {
-        return $this->belongsTo(Instance::class);
+        return $this->belongsTo(GameInstance::class, 'instance_id');
     }
 
     public function player(): BelongsTo {

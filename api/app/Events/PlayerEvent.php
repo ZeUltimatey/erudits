@@ -35,7 +35,7 @@ class PlayerEvent implements ShouldBroadcast
      */
     public function broadcastOn(): array
     {
-        return [new Channel("player.{$this->playerId}")];
+        return [new PrivateChannel("player.{$this->playerId}")];
     }
 
     public function broadcastAs()

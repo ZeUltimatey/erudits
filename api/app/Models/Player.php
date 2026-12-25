@@ -11,6 +11,8 @@ class Player extends Model
 {
     use HasFactory, HasUuids;
 
+    protected $hidden = ['token_hash'];
+
     protected $fillable =[
         'id',
         'player_name',

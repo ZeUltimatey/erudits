@@ -36,7 +36,7 @@ class BuzzerEvent implements ShouldBroadcast
      */
     public function broadcastOn(): array
     {
-        return [new Channel("buzzer.{$this->instanceId}")];
+        return [new PrivateChannel("buzzer.{$this->instanceId}")];
     }
 
     public function broadcastAs()

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\BroadcastController;
 use App\Http\Controllers\Api\PlayerAnswerController;
 use App\Http\Controllers\Api\BuzzerController;
 use App\Http\Controllers\Api\DeployController;
+use App\Http\Controllers\Api\BroadcastAuthController;
 
 /*
 |--------------------------------------------------------------------------
@@ -49,6 +50,9 @@ Route::post('/instance-index', [GameInstanceController::class, 'indexWithPlayerI
 Route::post('/player-finish-round', [PlayerController::class, 'finishRound']);
 
 Route::get('/ping', [BroadcastController::class, 'ping']);
+
+// Private channel auth for both hosts (bearer) and players (X-Player-Token).
+Route::post('/broadcasting/auth', BroadcastAuthController::class)->middleware('throttle:120,1');
 
 Route::get('/player/{id}', [PlayerController::class, 'show']);
 

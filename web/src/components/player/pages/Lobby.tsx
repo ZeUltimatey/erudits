@@ -60,6 +60,7 @@ export const Lobby = () => {
         JSON.stringify({
           id: data.id,
           name: data.name,
+          token: data.token,
         })
       );
       setPlayerName(data.name);

@@ -158,11 +158,15 @@ class GameInstanceController extends PlayerAnswerController
                         ->orWhere('end_date', '>', now());
                 })->first();
             if ($gameInstance && $gameInstance->game_started != false) { // if game already started
-                $player = Player::find($request->player_id);
-                if (!$player) { // and player not found
+                $player = Player::where('id', $request->player_id)
+                    ->where('instance_id', $gameInstance->id)
+                    ->first();
+                $token = (string) $request->header('X-Player-Token', '');
+                // Rejoining a started game needs this player's own token.
+                if (!$player || !$player->token_hash || $token === '' || !hash_equals($player->token_hash, hash('sha256', $token))) {
                     return response()->json(['error' => 'Game already started'], 400);
                 }
-                if ($player->disqualified) { // if found but disqualified
+                if ($player->is_disqualified) { // if found but disqualified
                     return response()->json(['error' => 'Player disqualified'], 400);
                 }
             }
@@ -555,7 +559,7 @@ class GameInstanceController extends PlayerAnswerController
                     $question = $unusedQuestions->random();
                     $answers = [];
                     if(!$question->is_text_answer) {
-                        $answers = Answer::where('question_id', $question->id)->get();
+                        $answers = Answer::where('question_id', $question->id)->get(['id', 'text', 'question_id']);
                     }
                     UsedAdditionalQuestions::create(['id' => Str::uuid()->toString(), 'game_instance_id' => $gameInstance->id, 'question_id' => $question->id]);
                     foreach($tiedPlayers as $player) {

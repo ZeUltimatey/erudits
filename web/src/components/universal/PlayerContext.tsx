@@ -13,6 +13,7 @@ import { IGameSessionStorage } from "../player/interface/IGameSessionStorage";
 import { useNavigate } from "react-router-dom";
 import { IQuestion } from "../admin/interface/IQuestion";
 import { IRound } from "../admin/interface/IRound";
+import { playerHeaders } from "../../playerAuth";
 
 type PlayerContextType = {
   playerId: string;
@@ -101,7 +102,9 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const fetchPlayer = async (id: string) => {
-    const response = await fetch(`${constants.baseApiUrl}/player/${id}`);
+    const response = await fetch(`${constants.baseApiUrl}/player/${id}`, {
+      headers: { ...playerHeaders() },
+    });
     if (response.ok) {
       const data = await response.json();
 
@@ -199,8 +202,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (instanceId && playerId) {
-      const gameChannel = echo.channel(`game.${instanceId}`);
-      const playerChannel = echo.channel(`player.${playerId}`);
+      const gameChannel = echo.private(`game.${instanceId}`);
+      const playerChannel = echo.private(`player.${playerId}`);
 
       gameChannel.listen(".game-control-event", (data: any) => {
         switch (data.command) {
@@ -302,6 +305,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...playerHeaders(),
       },
       body: JSON.stringify({
         player_id: playerId,

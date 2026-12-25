@@ -41,6 +41,9 @@ class BuzzerController extends Controller
     }
 
     public function buzz(BuzzerRequest $request) {
+        $buzzingPlayer = $this->authorizePlayerToken($request, $request->input('player_id'));
+        abort_if($buzzingPlayer->instance_id !== $request->input('instance_id'), 403);
+
         $instance = GameInstance::find($request['instance_id']);
     
         if ($instance->buzzers_mode == 0) {
@@ -60,7 +63,7 @@ class BuzzerController extends Controller
             'id' => Str::uuid(),
             'instance_id' => $request['instance_id'],
             'player_id' => $request['player_id'],
-            'buzzed_at' => $request['buzzed_at'],
+            'buzzed_at' => now()->getTimestampMs(),
             'active' => 1,
         ]);
     
@@ -132,6 +135,19 @@ class BuzzerController extends Controller
     public function index()
     {
         //
+    }
+
+    public function getInstanceBuzzers(string $instanceId)
+    {
+        $this->authorizeInstance($instanceId);
+
+        $buzzers = Buzzer::with('player:id,player_name')
+            ->where('instance_id', $instanceId)
+            ->where('active', true)
+            ->orderBy('buzzed_at')
+            ->get();
+
+        return response()->json(['buzzers' => $buzzers], 200);
     }
 
     /**

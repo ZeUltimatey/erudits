@@ -46,7 +46,7 @@ class TiebreakAnswerEvent implements ShouldBroadcast
      */
     public function broadcastOn(): array
     {
-        return [new Channel("tiebreak-answer.{$this->instanceId}")];
+        return [new PrivateChannel("tiebreak-answer.{$this->instanceId}")];
     }
 
     public function broadcastAs()

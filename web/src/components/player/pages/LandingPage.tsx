@@ -7,6 +7,7 @@ import { SpinnerCircularFixed } from "spinners-react";
 import { PlayerLocalStorage } from "../enum/PlayerLocalStorage";
 import { IGameSessionStorage } from "../interface/IGameSessionStorage";
 import { localizeError, localizeSuccess } from "../../../localization";
+import { playerHeaders } from "../../../playerAuth";
 
 interface IGameInstance {
   title: string;
@@ -59,6 +60,7 @@ export const LandingPage = () => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...playerHeaders(),
       },
       body: JSON.stringify({
         code: gameCode,
