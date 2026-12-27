@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\SsoController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\RoundController;
 use App\Http\Controllers\Api\GameController;
@@ -29,8 +30,8 @@ use App\Http\Controllers\Api\BroadcastAuthController;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
-Route::post('/auth/register', [UserController::class, 'createUser']);
-Route::post('/auth/login', [UserController::class, 'loginUser']);
+Route::get('/auth/sso', [SsoController::class, 'redirect']);
+Route::get('/auth/sso/callback', [SsoController::class, 'callback']);
 
 Route::post('/join', [GameInstanceController::class, 'join']);
 Route::post('/create-player', [PlayerController::class, 'createPlayer']);

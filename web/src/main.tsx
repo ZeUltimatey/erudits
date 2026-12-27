@@ -4,7 +4,6 @@ import { LandingPage } from "./components/player/pages/LandingPage.tsx";
 import "./index.css";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import AdminLogin from "./components/admin/pages/Login.tsx";
-import AdminRegister from "./components/admin/pages/Register.tsx";
 import { AdminGames } from "./components/admin/pages/Games.tsx";
 import { AdminGameCreator } from "./components/admin/pages/creator/Game.tsx";
 import { GameCreatorQuestionRound } from "./components/admin/pages/creator/Round.tsx";
@@ -33,10 +32,6 @@ const router = createBrowserRouter([
   {
     path: "admin/login",
     element: <AdminLogin />,
-  },
-  {
-    path: "admin/register",
-    element: <AdminRegister />,
   },
   {
     path: "admin/games",

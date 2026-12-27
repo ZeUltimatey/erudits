@@ -2,106 +2,54 @@ import { useEffect, useState } from "react";
 import { constants } from "../../../constants";
 import { getCurrentUser } from "../../universal/functions";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "../../universal/Toast";
-import { localizeError, localizeSuccess } from "../../../localization";
+
+const errors: Record<string, string> = {
+  account: "Šim kontam nav piekļuves Erudītam.",
+  failed: "Neizdevās ienākt. Mēģini vēlreiz.",
+};
+
+// The API sends the browser back here with #token=... or #error=...
+const readResult = () => new URLSearchParams(window.location.hash.slice(1));
 
 const AdminLogin = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [error] = useState(() => {
+    const code = readResult().get("error");
+    return code ? errors[code] ?? errors.failed : null;
+  });
 
   const navigate = useNavigate();
 
-  const showToast = useToast();
+  useEffect(() => {
+    const token = readResult().get("token");
+    if (token) {
+      localStorage.setItem(constants.localStorage.TOKEN, token);
+    }
+    if (window.location.hash) {
+      // Keep the token out of the address bar and history.
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
 
-  const onFormSubmit = async (e: { preventDefault: () => void }) => {
-    setIsLoading(true);
-    e.preventDefault();
-    await fetch(`${constants.baseApiUrl}/auth/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-    }).then(async (response) => {
-      const data = await response.json();
-      if (response.ok) {
-        showToast!(true, localizeSuccess(data.message));
-
-        localStorage.setItem(constants.localStorage.TOKEN, data.token);
-        navigate("/admin/games");
-      } else {
-        Object.keys(data).map((key) =>
-          showToast!(false, localizeError(data[key]))
-        );
+    getCurrentUser().then((user) => {
+      if (user) {
+        navigate("/admin/games", { replace: true });
       }
     });
-    setIsLoading(false);
-  };
-
-  const redirectIfLoggedIn = async () => {
-    if (await getCurrentUser()) {
-      navigate("/admin/games");
-    }
-  };
-
-  useEffect(() => {
-    redirectIfLoggedIn();
   }, []);
 
   return (
     <div className="flex flex-col min-h-screen overflow-x-hidden bg-gradient-to-r from-[#31587A] to-[#3C3266] place-items-center justify-center gap-12">
       <h1 className="text-white font-bold text-4xl">Autorizācija</h1>
-      <form
-        onSubmit={onFormSubmit}
-        className="flex flex-col gap-3 max-w-96 place-items-center"
+      {error && (
+        <p role="alert" className="text-white text-lg">
+          {error}
+        </p>
+      )}
+      <a
+        href={`${constants.baseApiUrl}/auth/sso`}
+        className="flex h-12 w-80 items-center justify-center rounded-md bg-[#E63946] text-xl font-bold text-white shadow-lg transition-all hover:bg-opacity-50"
       >
-        <div className="flex flex-col gap-1">
-          <label htmlFor="email" className="text-white">
-            E-pasts
-          </label>
-          <input
-            id="email"
-            className="h-10 w-80 rounded-md px-4 text-xl"
-            placeholder="janis.berzins@erudits.lv"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="email" className="text-white">
-            Parole
-          </label>
-          <input
-            className="h-10 w-80 rounded-md px-4 text-xl"
-            placeholder="••••••••"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-4 place-items-center">
-          <input
-            className={`h-12 rounded-md shadow-lg mt-4 text-white text-2xl font-bold transition-all w-80 ${
-              isLoading
-                ? "cursor-not-allowed bg-gray-500"
-                : "hover:cursor-pointer bg-[#E63946] hover:bg-opacity-50"
-            }`}
-            type="submit"
-            disabled={isLoading}
-            value="Turpināt"
-          />
-          <div className="flex flex-col"></div>
-        </div>
-        <hr className="border-dashed w-80" />
-      </form>
-      <button
-        onClick={() => navigate("/admin/register")}
-        className="text-white text-lg place-self-center hover:underline"
-      >
-        Reģistrēt kontu
-      </button>
+        Ienākt ar edijs.org kontu
+      </a>
     </div>
   );
 };

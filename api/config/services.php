@@ -35,4 +35,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Self-hosted authentik, see SsoController.
+    'sso' => [
+        'base_url' => env('SSO_BASE_URL', 'https://auth.edijs.org'),
+        'client_id' => env('SSO_CLIENT_ID'),
+        'client_secret' => env('SSO_CLIENT_SECRET'),
+        'frontend_url' => env('FRONTEND_URL'),
+    ],
+
 ];
