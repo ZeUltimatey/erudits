@@ -43,6 +43,7 @@ class BuzzerController extends Controller
     public function buzz(BuzzerRequest $request) {
         $buzzingPlayer = $this->authorizePlayerToken($request, $request->input('player_id'));
         abort_if($buzzingPlayer->instance_id !== $request->input('instance_id'), 403);
+        abort_if($buzzingPlayer->is_disqualified || !$buzzingPlayer->buzzer_enabled, 403, 'Buzzer is disabled.');
 
         $instance = GameInstance::find($request['instance_id']);
     

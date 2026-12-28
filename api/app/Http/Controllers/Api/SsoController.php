@@ -21,9 +21,13 @@ class SsoController extends Controller
 
     private const COOKIE_PATH = '/api/auth/sso';
 
-    public function redirect(): RedirectResponse
+    public function redirect(Request $request): RedirectResponse
     {
         abort_if(blank(config('services.sso.client_id')), 404);
+
+        // Made by the login page, which accepts a token only together with it.
+        $nonce = (string) $request->query('nonce');
+        abort_unless(preg_match('/^[A-Za-z0-9-]{20,64}$/', $nonce), 400);
 
         $state = Str::random(40);
         $verifier = Str::random(96);
@@ -39,7 +43,7 @@ class SsoController extends Controller
         ]);
 
         // The API has no sessions, so the state travels in an encrypted cookie.
-        $value = Crypt::encryptString(json_encode(['state' => $state, 'verifier' => $verifier, 'expires' => time() + 600]));
+        $value = Crypt::encryptString(json_encode(['state' => $state, 'verifier' => $verifier, 'nonce' => $nonce, 'expires' => time() + 600]));
 
         return redirect()->away($url)->withCookie(cookie(self::COOKIE, $value, 10, self::COOKIE_PATH, null, true, true, false, 'lax'));
     }
@@ -75,7 +79,7 @@ class SsoController extends Controller
         }
 
         // After the # so the token never reaches a server log.
-        return $this->finish(['token' => $user->createToken('TOKEN')->plainTextToken]);
+        return $this->finish(['token' => $user->createToken('TOKEN')->plainTextToken, 'nonce' => $saved['nonce']]);
     }
 
     private function findOrCreate(?string $ssoId, ?string $email): ?User

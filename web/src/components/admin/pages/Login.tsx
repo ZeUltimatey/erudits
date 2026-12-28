@@ -9,6 +9,16 @@ const errors: Record<string, string> = {
 };
 
 // The API sends the browser back here with #token=... or #error=...
+const NONCE_KEY = "sso-nonce";
+
+const startLogin = () => {
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
+  sessionStorage.setItem(NONCE_KEY, nonce);
+  window.location.assign(`${constants.baseApiUrl}/auth/sso?nonce=${nonce}`);
+};
+
 const readResult = () => new URLSearchParams(window.location.hash.slice(1));
 
 const AdminLogin = () => {
@@ -21,7 +31,10 @@ const AdminLogin = () => {
 
   useEffect(() => {
     const token = readResult().get("token");
-    if (token) {
+    const nonce = sessionStorage.getItem(NONCE_KEY);
+    // Only a login started in this tab counts, so a link cannot log someone in.
+    if (token && nonce && readResult().get("nonce") === nonce) {
+      sessionStorage.removeItem(NONCE_KEY);
       localStorage.setItem(constants.localStorage.TOKEN, token);
     }
     if (window.location.hash) {
@@ -44,12 +57,12 @@ const AdminLogin = () => {
           {error}
         </p>
       )}
-      <a
-        href={`${constants.baseApiUrl}/auth/sso`}
+      <button
+        onClick={startLogin}
         className="flex h-12 w-80 items-center justify-center rounded-md bg-[#E63946] text-xl font-bold text-white shadow-lg transition-all hover:bg-opacity-50"
       >
         Ienākt ar edijs.org kontu
-      </a>
+      </button>
     </div>
   );
 };

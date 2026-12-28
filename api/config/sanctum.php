@@ -46,7 +46,7 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => 720, // hosts log in again after 12 hours
 
     /*
     |--------------------------------------------------------------------------

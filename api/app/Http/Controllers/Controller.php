@@ -73,6 +73,18 @@ class Controller extends BaseController
     }
 
     /**
+     * Players may read the running round of their own game only. They send
+     * X-Player-Id and X-Player-Token.
+     */
+    protected function authorizeInstancePlayer(\Illuminate\Http\Request $request, string $instanceId): GameInstance
+    {
+        $player = $this->authorizePlayerToken($request, (string) $request->header('X-Player-Id', ''));
+        abort_unless($player->instance_id === $instanceId, 403);
+
+        return GameInstance::findOrFail($instanceId);
+    }
+
+    /**
      * Every player must exist and belong to an instance of a game the user owns.
      * With $instanceId, they must also all belong to that instance.
      */

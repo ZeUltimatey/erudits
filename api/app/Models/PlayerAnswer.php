@@ -18,8 +18,11 @@ class PlayerAnswer extends Model
         'instance_id',
         'answer_id',
         'answer_text',
-        'is_answer_correct'
+        'is_answer_correct',
+        'points_awarded',
     ];
+
+    protected $casts = ['is_answer_correct' => 'boolean', 'points_awarded' => 'integer'];
 
     public function player()
     {

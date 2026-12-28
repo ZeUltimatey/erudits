@@ -11,6 +11,8 @@ class SsoTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const NONCE = 'nonce-from-the-login-page';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -21,7 +23,7 @@ class SsoTest extends TestCase
     private function login(array $person, ?string $state = null): string
     {
         Http::fake(['auth.test/application/o/token/' => Http::response(['access_token' => 't']), 'auth.test/application/o/userinfo/' => Http::response($person)]);
-        $start = $this->get('/api/auth/sso')->assertRedirect();
+        $start = $this->get('/api/auth/sso?nonce=' . self::NONCE)->assertRedirect();
         parse_str(parse_url($start->headers->get('Location'), PHP_URL_QUERY), $query);
         $cookie = $start->headers->getCookies()[0];
         $this->assertTrue($cookie->isHttpOnly() && $cookie->isSecure());
@@ -43,6 +45,7 @@ class SsoTest extends TestCase
         $user = $this->user('old@e.test', 'abc');
         parse_str(parse_url($this->login(['sub' => 'abc', 'email' => 'new@e.test']), PHP_URL_FRAGMENT), $result);
 
+        $this->assertSame(self::NONCE, $result['nonce']);
         $this->withToken($result['token'])->getJson('/api/user')->assertOk()->assertJson(['id' => $user->id, 'email' => 'old@e.test'])->assertJsonMissingPath('sso_id');
     }
 
@@ -70,5 +73,15 @@ class SsoTest extends TestCase
     {
         $this->postJson('/api/auth/login', ['email' => 'a@e.test', 'password' => 'x'])->assertNotFound();
         $this->postJson('/api/auth/register', ['email' => 'a@e.test', 'password' => 'xxxxxx', 'password_confirmation' => 'xxxxxx'])->assertNotFound();
+    }
+
+    public function test_login_needs_a_nonce_and_expires(): void
+    {
+        $this->get('/api/auth/sso')->assertStatus(400);
+
+        $user = $this->user('old@e.test', 'abc');
+        parse_str(parse_url($this->login(['sub' => 'abc', 'email' => 'x']), PHP_URL_FRAGMENT), $result);
+        $this->travel(13)->hours();
+        $this->withToken($result['token'])->getJson('/api/user')->assertUnauthorized();
     }
 }

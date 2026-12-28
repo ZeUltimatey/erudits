@@ -244,11 +244,18 @@ class GameInstanceController extends PlayerAnswerController
         return response()->json(['game' => $fullIndex->original, 'instance' => $gameInstance], 200);
     }
 
-    public function roundQuestions(string $instanceId)
+    /** All questions of a test round, but only the open one otherwise. */
+    private function visibleQuestions(GameInstance $gameInstance, Round $round)
     {
-        $gameInstance = GameInstance::findOrFail($instanceId);
+        return Question::where('round_id', $round->id)
+            ->when(!$round->is_test, fn ($query) => $query->where('id', $gameInstance->current_question));
+    }
+
+    public function roundQuestions(Request $request, string $instanceId)
+    {
+        $gameInstance = $this->authorizeInstancePlayer($request, $instanceId);
         $round = Round::findOrFail($gameInstance->current_round);
-        $questions = Question::where('round_id', $round->id)
+        $questions = $this->visibleQuestions($gameInstance, $round)
             ->get(['id', 'title', 'is_text_answer', 'guidelines', 'image_url', 'order'])->sortBy('order')->values();
             
         return response()->json([
@@ -256,8 +263,8 @@ class GameInstanceController extends PlayerAnswerController
         ], 200);
     }
 
-    public function roundInfo(string $instanceId){
-        $gameInstance = GameInstance::findOrFail($instanceId);
+    public function roundInfo(Request $request, string $instanceId){
+        $gameInstance = $this->authorizeInstancePlayer($request, $instanceId);
         $round = Round::findOrFail($gameInstance->current_round, [
             'id', 'title', 'answer_time', 'disqualify_amount', 'is_additional', 'is_test', 'order'
         ]);
@@ -266,7 +273,7 @@ class GameInstanceController extends PlayerAnswerController
         $round['current_question'] = $gameInstance->current_question;
         $round['total_questions'] = Question::where('round_id', $round->id)->count();
 
-        $questions = Question::where('round_id', $round->id)
+        $questions = $this->visibleQuestions($gameInstance, $round)
         ->get(['id', 'title', 'is_text_answer', 'guidelines', 'image_url', 'order'])->sortBy('order')->values();
 
         $questionsWithTextAnswers = $questions->where('is_text_answer', true)->pluck('id')->toArray();
@@ -286,9 +293,9 @@ class GameInstanceController extends PlayerAnswerController
         ], 200);
     }
 
-    public function currentQuestion(string $instanceId)
+    public function currentQuestion(Request $request, string $instanceId)
     {
-        $gameInstance = GameInstance::findOrFail($instanceId);
+        $gameInstance = $this->authorizeInstancePlayer($request, $instanceId);
         $question = Question::find($gameInstance->current_question);
         return response()->json(['question' => $question, 'started_at' => $gameInstance->started_at], 200);
     }

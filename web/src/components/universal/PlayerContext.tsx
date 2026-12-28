@@ -160,7 +160,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const fetchInfo = async () => {
     if (!instanceId) return;
     const response = await fetch(
-      `${constants.baseApiUrl}/round-info/${instanceId}`
+      `${constants.baseApiUrl}/round-info/${instanceId}`,
+      { headers: { ...playerHeaders() } }
     );
     if (response.ok) {
       const data = await response.json();
@@ -174,7 +175,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const fetchRoundQuestions = async () => {
     if (!instanceId) return;
     const response = await fetch(
-      `${constants.baseApiUrl}/round-questions/${instanceId}`
+      `${constants.baseApiUrl}/round-questions/${instanceId}`,
+      { headers: { ...playerHeaders() } }
     );
     if (response.ok) {
       const data = await response.json();
@@ -185,7 +187,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const fetchCurrentQuestion = async () => {
     if (!instanceId) return;
     const response = await fetch(
-      `${constants.baseApiUrl}/current-question/${instanceId}`
+      `${constants.baseApiUrl}/current-question/${instanceId}`,
+      { headers: { ...playerHeaders() } }
     );
     if (response.ok) {
       const data = await response.json();

@@ -33,7 +33,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::get('/auth/sso', [SsoController::class, 'redirect']);
 Route::get('/auth/sso/callback', [SsoController::class, 'callback']);
 
-Route::post('/join', [GameInstanceController::class, 'join']);
+Route::post('/join', [GameInstanceController::class, 'join'])->middleware('throttle:join');
 Route::post('/create-player', [PlayerController::class, 'createPlayer']);
 
 Route::get('/round-info/{instance_id}', [GameInstanceController::class, 'roundInfo']);
@@ -53,7 +53,7 @@ Route::post('/player-finish-round', [PlayerController::class, 'finishRound']);
 Route::get('/ping', [BroadcastController::class, 'ping']);
 
 // Private channel auth for both hosts (bearer) and players (X-Player-Token).
-Route::post('/broadcasting/auth', BroadcastAuthController::class)->middleware('throttle:120,1');
+Route::post('/broadcasting/auth', BroadcastAuthController::class);
 
 Route::get('/player/{id}', [PlayerController::class, 'show']);
 

@@ -42,7 +42,13 @@ class RouteServiceProvider extends ServiceProvider
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+            // A whole class plays from one school address, so the limit per address is high.
+            return $request->user()
+                ? Limit::perMinute(120)->by('user:'.$request->user()->id)
+                : Limit::perMinute(900)->by('ip:'.$request->ip());
         });
+
+        // Slows down guessing of game codes.
+        RateLimiter::for('join', fn (Request $request) => Limit::perMinute(90)->by('join:'.$request->ip()));
     }
 }

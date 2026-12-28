@@ -20,6 +20,11 @@ class PlayerController extends Controller
 
     public function createPlayer(PlayerRequest $request)
     {
+        $instance = GameInstance::findOrFail($request->input('instance_id'));
+        if ($instance->game_started || ($instance->end_date && now()->greaterThanOrEqualTo($instance->end_date))) {
+            return response()->json(['error' => 'Spēle jau ir sākusies vai beigusies.'], 400);
+        }
+
         Log::info('Creating player ' . $request->player_name . ' for instance ' . $request->instance_id);
         try{
             if(Player::where('player_name', '=', $request->player_name)->where('instance_id', '=', $request->instance_id)->exists()) {
