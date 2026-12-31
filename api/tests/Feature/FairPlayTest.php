@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Events\BuzzerEvent;
 use App\Models\Answer;
+use App\Models\Buzzer;
 use App\Models\Game;
 use App\Models\GameInstance;
 use App\Models\Player;
@@ -12,6 +14,8 @@ use App\Models\Round;
 use App\Models\UsedAdditionalQuestions;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class FairPlayTest extends TestCase
@@ -213,5 +217,41 @@ class FairPlayTest extends TestCase
         }
         $from('192.0.2.1')->postJson('/api/join', ['code' => 'zzz'])->assertStatus(429);
         $from('192.0.2.2')->postJson('/api/join', ['code' => 'zzz'])->assertNotFound();
+    }
+
+    private function host(string $url, array $data = [])
+    {
+        return $this->actingAs(User::sole(), 'sanctum')->postJson("/api/$url", $data + ['instance_id' => $this->instance->id]);
+    }
+
+    public function test_next_on_the_last_question_does_not_open_it_again(): void
+    {
+        [$q, $right, $wrong] = $this->question();
+        $this->instance->update(['current_round' => $q->round_id]);
+        $this->host('next-question')->assertOk();
+        $openedAt = $this->instance->fresh()->started_at;
+        $this->assertNotNull($openedAt);
+        $this->answer($q, $wrong->id)->assertOk();
+        $this->travel(5)->seconds();
+
+        foreach (['next-question', 'previous-question'] as $button) {
+            $this->host($button)->assertStatus(400);
+            $this->assertEquals($openedAt, $this->instance->fresh()->started_at);
+            $this->answer($q, $right->id)->assertStatus(409);
+        }
+        $this->assertPoints(0);
+    }
+
+    public function test_next_and_previous_question_start_the_clock(): void
+    {
+        [$first] = $this->question();
+        $second = Question::create(['title' => 'Q2', 'is_text_answer' => false, 'round_id' => $first->round_id, 'order' => 2]);
+        $this->open($first);
+        foreach (['next-question' => $second, 'previous-question' => $first] as $button => $question) {
+            $this->travel(60)->seconds();
+            $this->host($button)->assertOk();
+            $this->assertSame($question->id, $this->instance->fresh()->current_question);
+            $this->assertEqualsWithDelta(now()->timestamp, Carbon::parse($this->instance->fresh()->started_at)->timestamp, 1);
+        }
     }
 }

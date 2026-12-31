@@ -393,15 +393,14 @@ class GameInstanceController extends PlayerAnswerController
             $questions = Question::where('round_id', $round->id)->get();
             $currentQuestion = Question::find($gameInstance->current_question);
 
-            if(!$currentQuestion || !$round->is_test) {
-                $gameInstance->started_at = now();
-                $gameInstance->save();
-            }
-
             $nextQuestion = $questions->where('order', '>', $currentQuestion?->order)->sortBy('order')->first();
             if ($nextQuestion) {
                 $nextQuestionAnswers = Answer::where('question_id', $nextQuestion->id)->get();
 
+                // Only when there is a next question: a new start time opens the question for answers again.
+                if(!$currentQuestion || !$round->is_test) {
+                    $gameInstance->started_at = now();
+                }
                 $gameInstance->current_question = $nextQuestion->id;
                 $gameInstance->save();
 
@@ -462,13 +461,11 @@ class GameInstanceController extends PlayerAnswerController
             $currentQuestion = Question::find($gameInstance->current_question);
             $previousQuestion = $questions->where('order', '<', $currentQuestion?->order)->sortByDesc('order')->first();
 
-            if(!$round->is_test) {
-                $gameInstance->started_at = now();
-                $gameInstance->save();
-            }
-
             if ($previousQuestion) {
                 $previousQuestionAnswers = Answer::where('question_id', $previousQuestion->id)->get();
+                if(!$round->is_test) {
+                    $gameInstance->started_at = now();
+                }
                 $gameInstance->current_question = $previousQuestion->id;
                 $gameInstance->save();
 
