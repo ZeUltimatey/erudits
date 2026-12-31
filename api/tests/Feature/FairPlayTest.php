@@ -278,4 +278,18 @@ class FairPlayTest extends TestCase
         $this->instance->update(['buzzers_mode' => 0]);
         $buzz($other, 'B')->assertStatus(400)->assertJson(['message' => 'Buzzers are not initialized']);
     }
+
+    public function test_only_tied_players_can_answer_a_tiebreak(): void
+    {
+        [$q, $right] = $this->question(['is_additional' => true, 'points' => 3]);
+        $tied = $this->player('B');
+        $this->host('tiebreak', ['player_ids' => [$tied->id]])->assertOk();
+        $this->assertSame([$tied->id], UsedAdditionalQuestions::sole()->player_ids);
+        $this->answer($q, $right->id)->assertStatus(409);
+        $this->assertPoints(0);
+
+        UsedAdditionalQuestions::sole()->update(['player_ids' => [$tied->id, $this->player->id]]);
+        $this->answer($q, $right->id)->assertOk();
+        $this->assertPoints(3);
+    }
 }

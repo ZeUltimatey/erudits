@@ -11,7 +11,10 @@ class UsedAdditionalQuestions extends Model
     protected $fillable = [
         'game_instance_id',
         'question_id',
+        'player_ids',
     ];
+
+    protected $casts = ['player_ids' => 'array'];
 
     public function gameInstance() {
         return $this->belongsTo(GameInstance::class);

@@ -61,6 +61,10 @@ class PlayerAnswerController extends Controller
 
             $tiebreak = UsedAdditionalQuestions::where('game_instance_id', $instance->id)
                 ->where('question_id', $question->id)->latest('id')->first();
+            // Only the tied players may answer. Older rows do not say who they were.
+            if ($tiebreak?->player_ids !== null && !in_array($player->id, $tiebreak->player_ids, true)) {
+                $tiebreak = null;
+            }
             $isOpen = $tiebreak || ($round->id === $instance->current_round
                 && ($round->is_test || $question->id === $instance->current_question));
             abort_unless($isOpen, 409, 'This question is not open.');

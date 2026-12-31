@@ -565,7 +565,7 @@ class GameInstanceController extends PlayerAnswerController
                     if(!$question->is_text_answer) {
                         $answers = Answer::where('question_id', $question->id)->get(['id', 'text', 'question_id']);
                     }
-                    UsedAdditionalQuestions::create(['id' => Str::uuid()->toString(), 'game_instance_id' => $gameInstance->id, 'question_id' => $question->id]);
+                    UsedAdditionalQuestions::create(['id' => Str::uuid()->toString(), 'game_instance_id' => $gameInstance->id, 'question_id' => $question->id, 'player_ids' => $tiedPlayers->pluck('id')->all()]);
                     foreach($tiedPlayers as $player) {
                         broadcast(new TiebreakEvent('tiebreak', $player->id, $tiebreakRound, $question, $answers));
                     }
