@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Question;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Models\Round;
 use App\Http\Requests\QuestionRequest;
@@ -142,12 +143,22 @@ class QuestionController extends Controller
             'image' => 'required|image|mimes:jpeg,png,jpg|max:4096',
         ]);
 
-        $imageName = time().'.'.$request->image->extension();  
-        $request->image->move(public_path('images'), $imageName);
+        // Random name, so images of coming questions cannot be guessed. Kept in
+        // storage, which the web server can already write; image() serves them.
+        $imageName = Str::random(40).'.'.$request->image->extension();
+        abort_unless($request->image->storeAs('images', $imageName, 'local'), 500, 'Image could not be saved.');
 
         $question->image_url = "/images/" . $imageName;
         $question->save();
 
         return response()->json(['message' => 'Image uploaded successfully.', 'image_url' => $question->image_url], 200);
+    }
+
+    public function image(string $name)
+    {
+        $path = Storage::disk('local')->path("images/$name");
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, ['Cache-Control' => 'public, max-age=86400']);
     }
 }

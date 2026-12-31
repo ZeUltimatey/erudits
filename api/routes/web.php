@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\DeployController;
+use App\Http\Controllers\Api\QuestionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,4 +18,10 @@ use App\Http\Controllers\Api\DeployController;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Question images. No session or cookies needed.
+Route::get('/images/{name}', [QuestionController::class, 'image'])
+    ->where('name', '[A-Za-z0-9]{40}\.(jpg|jpeg|png)')
+    ->withoutMiddleware('web');
+
 

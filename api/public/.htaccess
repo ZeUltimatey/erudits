@@ -1,3 +1,8 @@
+# Question images may be up to 4 MB, PHP allows 2 MB by default.
+<IfModule php_module>
+    php_value upload_max_filesize 5M
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

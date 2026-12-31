@@ -59,7 +59,8 @@ Route::get('/player/{id}', [PlayerController::class, 'show']);
 
 Route::get('/version', function () {
     return response()->json([
-        'version' => trim(file_get_contents(base_path('version.txt')))
+        // Written by a deploy script, so it can be missing.
+        'version' => is_file(base_path('version.txt')) ? trim(file_get_contents(base_path('version.txt'))) : null
     ]);
 });
 
