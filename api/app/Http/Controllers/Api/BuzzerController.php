@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Buzzer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\GameInstance;
 use App\Events\GameControlEvent;
 use App\Events\BuzzerEvent;
@@ -43,38 +44,42 @@ class BuzzerController extends Controller
     public function buzz(BuzzerRequest $request) {
         $buzzingPlayer = $this->authorizePlayerToken($request, $request->input('player_id'));
         abort_if($buzzingPlayer->instance_id !== $request->input('instance_id'), 403);
-        abort_if($buzzingPlayer->is_disqualified || !$buzzingPlayer->buzzer_enabled, 403, 'Buzzer is disabled.');
 
-        $instance = GameInstance::find($request['instance_id']);
-    
-        if ($instance->buzzers_mode == 0) {
-            return response()->json(['message' => 'Buzzers are not initialized'], 400);
+        // One buzz at a time per game, so only one player can be first. The player
+        // is locked before the game, in the same order as when an answer is stored.
+        [$player, $error] = DB::transaction(function () use ($buzzingPlayer) {
+            $player = Player::whereKey($buzzingPlayer->id)->lockForUpdate()->firstOrFail();
+            $instance = GameInstance::whereKey($player->instance_id)->lockForUpdate()->firstOrFail();
+
+            abort_if($player->is_disqualified || !$player->buzzer_enabled, 403, 'Buzzer is disabled.');
+
+            if ($instance->buzzers_mode == 0) {
+                return [$player, 'Buzzers are not initialized'];
+            }
+
+            if (Buzzer::where('instance_id', $instance->id)->where('active', true)->exists()) {
+                return [$player, 'Another buzzer was faster!'];
+            }
+
+            Buzzer::create([
+                'id' => Str::uuid()->toString(),
+                'instance_id' => $instance->id,
+                'player_id' => $player->id,
+                'buzzed_at' => now()->getTimestampMs(),
+                'active' => 1,
+            ]);
+
+            $player->buzzer_enabled = false;
+            $player->save();
+
+            return [$player, null];
+        });
+
+        if ($error) {
+            return response()->json(['message' => $error], 400);
         }
-    
-        $firstBuzz = Buzzer::where('instance_id', $request['instance_id'])
-                           ->where('active', true)
-                           ->orderBy('buzzed_at', 'asc')
-                           ->first();
-    
-        if ($firstBuzz) {
-            return response()->json(['message' => 'Another buzzer was faster!'], 400);
-        }
-    
-        $buzzer = Buzzer::create([
-            'id' => Str::uuid(),
-            'instance_id' => $request['instance_id'],
-            'player_id' => $request['player_id'],
-            'buzzed_at' => now()->getTimestampMs(),
-            'active' => 1,
-        ]);
-    
-        $player = $buzzer->player;
-    
-        $player->buzzer_enabled = false;
-        $player->save();
-    
-        // Broadcast only the first buzzer
-        broadcast(new BuzzerEvent($buzzer->instance_id, $player->id, $player->player_name));
+
+        broadcast(new BuzzerEvent($player->instance_id, $player->id, $player->player_name));
     
         return response()->json(['message' => 'Buzzed']);
     }

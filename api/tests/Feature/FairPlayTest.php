@@ -254,4 +254,28 @@ class FairPlayTest extends TestCase
             $this->assertEqualsWithDelta(now()->timestamp, Carbon::parse($this->instance->fresh()->started_at)->timestamp, 1);
         }
     }
+
+    public function test_only_the_first_buzz_counts_and_is_broadcast(): void
+    {
+        Event::fake([BuzzerEvent::class]);
+        $this->instance->update(['buzzers_mode' => 1]);
+        $buzz = fn (Player $player, string $name) => $this->withHeaders(['X-Player-Token' => "token-$name"])
+            ->postJson('/api/buzz', ['player_id' => $player->id, 'instance_id' => $this->instance->id]);
+        $other = $this->player('B');
+        Player::query()->update(['buzzer_enabled' => true]);
+
+        $buzz($this->player, 'A')->assertOk();
+        $buzz($other, 'B')->assertStatus(400)->assertJson(['message' => 'Another buzzer was faster!']);
+        $this->assertSame($this->player->id, Buzzer::sole()->player_id);
+        Event::assertDispatchedTimes(BuzzerEvent::class, 1);
+        $this->assertTrue((bool) $other->fresh()->buzzer_enabled);
+
+        $this->host('buzzer-clear')->assertOk();
+        $buzz($other, 'B')->assertOk();
+        Event::assertDispatchedTimes(BuzzerEvent::class, 2);
+
+        $this->host('buzzer-clear')->assertOk();
+        $this->instance->update(['buzzers_mode' => 0]);
+        $buzz($other, 'B')->assertStatus(400)->assertJson(['message' => 'Buzzers are not initialized']);
+    }
 }
