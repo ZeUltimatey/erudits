@@ -292,4 +292,35 @@ class FairPlayTest extends TestCase
         $this->answer($q, $right->id)->assertOk();
         $this->assertPoints(3);
     }
+
+    public function test_a_game_has_a_player_limit(): void
+    {
+        $this->instance->update(['game_started' => false]);
+        $new = fn (string $name) => $this->postJson('/api/create-player', ['player_name' => $name, 'instance_id' => $this->instance->id]);
+        for ($i = Player::count(); $i < 299; $i++) {
+            $this->player("P$i");
+        }
+        $new('P5')->assertStatus(400)->assertJson(['error' => 'Player already exists.']);
+        $new('Last')->assertCreated();
+        $new('Extra')->assertStatus(400)->assertJson(['error' => 'Spēle ir pilna.']);
+        $this->assertSame(300, Player::count());
+    }
+
+    public function test_new_players_are_limited_per_game_and_address(): void
+    {
+        $this->instance->update(['game_started' => false]);
+        $game2 = GameInstance::create(['game_id' => $this->game->id, 'code' => 'def', 'private' => false, 'end_date' => now()->addDays(2)]);
+        $join = fn (string $ip, string $instance) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/create-player', ['player_name' => 'A', 'instance_id' => $instance]);
+        for ($i = 0; $i < 100; $i++) {
+            $join('192.0.2.1', $this->instance->id)->assertStatus(400);
+        }
+        $join('192.0.2.1', $this->instance->id)->assertStatus(429)->assertJsonStructure(['error']);
+        $join('192.0.2.1', strtoupper($this->instance->id))->assertStatus(429);
+        $join('192.0.2.1', $game2->id)->assertCreated();
+        for ($i = 0; $i < 100; $i++) {
+            $join('192.0.2.2', $this->instance->id)->assertStatus(400);
+        }
+        $join('192.0.2.3', $this->instance->id)->assertStatus(429);
+    }
 }

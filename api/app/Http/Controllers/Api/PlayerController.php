@@ -12,24 +12,25 @@ use App\Events\PlayerEvent;
 use App\Models\GameInstance;
 use App\Http\Resources\PlayerResource;
 use App\Events\RefreshPlayersEvent;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Exception;
 
 class PlayerController extends Controller
 {
+    // Far above any real game, stops a stranger from filling the lobby endlessly.
+    private const MAX_PLAYERS = 300;
 
     public function createPlayer(PlayerRequest $request)
     {
         $instance = GameInstance::findOrFail($request->input('instance_id'));
+        $instanceId = $instance->id;
         if ($instance->game_started || ($instance->end_date && now()->greaterThanOrEqualTo($instance->end_date))) {
             return response()->json(['error' => 'Spēle jau ir sākusies vai beigusies.'], 400);
         }
 
         Log::info('Creating player ' . $request->player_name . ' for instance ' . $request->instance_id);
         try{
-            if(Player::where('player_name', '=', $request->player_name)->where('instance_id', '=', $request->instance_id)->exists()) {
-                return response()->json(['error' => 'Player already exists.'], 400);
-            }
             $validated = $request->validated();
 
             // Secret proving this browser is this player. Only its hash is stored.
@@ -38,12 +39,34 @@ class PlayerController extends Controller
             $player = new Player([
                 'id' => Str::uuid()->toString(),
                 'player_name' => $validated['player_name'],
-                'instance_id' => $validated['instance_id'],
+                'instance_id' => $instanceId,
             ]);
             $player->token_hash = hash('sha256', $token);
-            $player->save();
 
-            broadcast(new RefreshPlayersEvent($request->instance_id, $player));
+            // Joins to one game run one by one, so the player count is exact.
+            $error = DB::transaction(function () use ($instanceId, $player) {
+                $instance = GameInstance::whereKey($instanceId)->lockForUpdate()->firstOrFail();
+                $players = Player::where('instance_id', $instanceId);
+
+                if ($instance->game_started) {
+                    return 'Spēle jau ir sākusies vai beigusies.';
+                }
+                if ((clone $players)->where('player_name', $player->player_name)->exists()) {
+                    return 'Player already exists.';
+                }
+                if ($players->count() >= self::MAX_PLAYERS) {
+                    return 'Spēle ir pilna.';
+                }
+                $player->save();
+
+                return null;
+            });
+
+            if ($error) {
+                return response()->json(['error' => $error], 400);
+            }
+
+            broadcast(new RefreshPlayersEvent($instanceId, $player));
 
             return response()->json(['message' => 'Player created successfully.', 'id' => $player['id'], 'token' => $token], 201);
         }

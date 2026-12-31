@@ -50,5 +50,16 @@ class RouteServiceProvider extends ServiceProvider
 
         // Slows down guessing of game codes.
         RateLimiter::for('join', fn (Request $request) => Limit::perMinute(90)->by('join:'.$request->ip()));
+
+        // New players per game. A few classes behind one address still fit in a minute.
+        RateLimiter::for('create-player', function (Request $request) {
+            $instance = strtolower((string) $request->string('instance_id'));
+            $tooMany = fn () => response()->json(['error' => 'Pārāk daudz spēlētāju vienlaikus. Mēģini pēc minūtes.'], 429);
+
+            return [
+                Limit::perMinute(100)->by("create-player:$instance:".$request->ip())->response($tooMany),
+                Limit::perMinute(200)->by("create-player:$instance")->response($tooMany),
+            ];
+        });
     }
 }

@@ -22,7 +22,7 @@ class PlayerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'instance_id' => 'required|string',
+            'instance_id' => 'required|uuid',
             'player_name' => 'required|string',
         ];
     }

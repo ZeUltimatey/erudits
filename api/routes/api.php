@@ -34,7 +34,7 @@ Route::get('/auth/sso', [SsoController::class, 'redirect']);
 Route::get('/auth/sso/callback', [SsoController::class, 'callback']);
 
 Route::post('/join', [GameInstanceController::class, 'join'])->middleware('throttle:join');
-Route::post('/create-player', [PlayerController::class, 'createPlayer']);
+Route::post('/create-player', [PlayerController::class, 'createPlayer'])->middleware('throttle:create-player');
 
 Route::get('/round-info/{instance_id}', [GameInstanceController::class, 'roundInfo']);
 Route::get('/round-questions/{instance_id}', [GameInstanceController::class, 'roundQuestions']);
