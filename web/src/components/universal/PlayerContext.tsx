@@ -4,6 +4,7 @@ import {
   useState,
   createContext,
   useEffect,
+  useRef,
 } from "react";
 import { PlayerLocalStorage } from "../player/enum/PlayerLocalStorage";
 import { constants } from "../../constants";
@@ -61,6 +62,25 @@ interface IAnswerDto {
   question_id: string;
 }
 
+// Identifies which round, question and start time are open. The API sends the
+// start time as UTC without a zone, live updates send it with one.
+const gameStateKey = (
+  roundId?: string,
+  questionId?: string | null,
+  startedAt?: string | null
+) => {
+  const time = startedAt?.replace(" ", "T").slice(0, 19) ?? "";
+  return [roundId ?? "", questionId ?? "", time].join("|");
+};
+
+const utcToIso = (value: string) =>
+  new Date(
+    /(Z|[+-]\d\d:\d\d)$/.test(value) ? value : value.replace(" ", "T") + "Z"
+  ).toISOString();
+
+// A phone that slept this long may hold a dead connection without knowing it.
+const RECONNECT_AFTER_HIDDEN_MS = 10_000;
+
 export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const [playerId, setPlayerId] = useState<string>("");
   const [isDisqualified, setIsDisqualified] = useState<boolean>(false);
@@ -81,6 +101,15 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const [isTiebreaking, setIsTiebreaking] = useState<boolean>(false);
   const [isBuzzerMode, setIsBuzzerMode] = useState<boolean>(false);
   const [buzzerEnabled, setBuzzerEnabled] = useState(false);
+
+  const stateKey = useRef("");
+  const updateCount = useRef(0);
+  const isResyncing = useRef(false);
+  const resyncAgain = useRef(false);
+  const pendingAnswer = useRef<Promise<unknown>>(Promise.resolve());
+  const resyncRef = useRef<() => void>(() => {});
+  const isTiebreakingRef = useRef(false);
+  isTiebreakingRef.current = isTiebreaking;
 
   useEffect(() => {
     const player = JSON.parse(
@@ -165,6 +194,11 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     );
     if (response.ok) {
       const data = await response.json();
+      stateKey.current = gameStateKey(
+        data.round?.id,
+        data.round?.current_question,
+        data.round?.started_at
+      );
       setAnswers(data.answers);
       setRound(data.round);
       setCountdownTime(data.round?.started_at);
@@ -203,12 +237,139 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Live updates sent while this phone was offline or asleep are gone, so ask
+  // the server where the game is now and catch up.
+  const loadMissedState = async () => {
+    const path = window.location.pathname;
+    if (!path.startsWith("/play/lobby") && !path.startsWith("/play/game")) {
+      return;
+    }
+    const get = async (url: string) => {
+      const response = await fetch(`${constants.baseApiUrl}/${url}`, {
+        headers: { ...playerHeaders() },
+      });
+      return response.ok ? response.json() : null;
+    };
+
+    // An answer still being sent decides whether this player is finished.
+    await pendingAnswer.current.catch(() => {});
+    const updatesBefore = updateCount.current;
+
+    const status = await get(`player/${playerId}`);
+    if (!status) return;
+    const info = status.instance.game_started
+      ? await get(`round-info/${instanceId}`)
+      : null;
+    const open =
+      info && !info.round.is_test
+        ? await get(`current-question/${instanceId}`)
+        : null;
+
+    // The host moved on while we were asking: what we got may be old already.
+    if (
+      updateCount.current !== updatesBefore ||
+      (open && (open.question?.id ?? null) !== info.round.current_question)
+    ) {
+      resyncAgain.current = true;
+      return;
+    }
+
+    setIsDisqualified(!!status.player.is_disqualified);
+    setIsBuzzerMode(!!status.instance.buzzers_mode);
+    setBuzzerEnabled(!!status.player.buzzer_enabled);
+
+    if (!status.instance.game_started) {
+      if (path.startsWith("/play/game")) navigate("/play/end");
+      return;
+    }
+    if (path.startsWith("/play/lobby")) navigate("/play/game");
+    // A tiebreak question is only known from its live update, so keep it.
+    if (!info || isTiebreakingRef.current) return;
+
+    const { round: openRound, answers: openAnswers } = info;
+    const key = gameStateKey(
+      openRound.id,
+      openRound.current_question,
+      openRound.started_at
+    );
+    const startedAt = openRound.started_at
+      ? utcToIso(openRound.started_at)
+      : undefined;
+    const isTimeUp =
+      !startedAt ||
+      Date.now() > new Date(startedAt).getTime() + openRound.answer_time * 1000;
+
+    if (key === stateKey.current) {
+      // Same question. If our answer never arrived and there is time left,
+      // let the player answer again.
+      if (status.player.round_finished) setRoundFinished(true);
+      else if (!isTimeUp) setRoundFinished(false);
+      return;
+    }
+
+    stateKey.current = key;
+    setAnswers(openAnswers);
+    setRoundFinished(!!status.player.round_finished);
+    if (openRound.is_test) {
+      setSelectedQuestionIndex(0);
+      setCountdownTime(openRound.started_at);
+    } else {
+      setCurrentQuestion(open?.question ?? undefined);
+      setCountdownTime(startedAt);
+    }
+    setRound(openRound);
+  };
+
+  const resync = async () => {
+    if (!instanceId || !playerId) return;
+    if (isResyncing.current) {
+      resyncAgain.current = true;
+      return;
+    }
+    isResyncing.current = true;
+    try {
+      let attempts = 0;
+      do {
+        resyncAgain.current = false;
+        await loadMissedState();
+      } while (resyncAgain.current && ++attempts < 4);
+    } catch {
+      // Still offline. The next reconnect tries again.
+    } finally {
+      isResyncing.current = false;
+    }
+  };
+  resyncRef.current = resync;
+
+  useEffect(() => {
+    let hiddenAt = 0;
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt && Date.now() - hiddenAt > RECONNECT_AFTER_HIDDEN_MS) {
+        echo.connector.pusher.disconnect();
+        echo.connector.pusher.connect();
+      }
+      hiddenAt = 0;
+      resyncRef.current();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
+
   useEffect(() => {
     if (instanceId && playerId) {
       const gameChannel = echo.private(`game.${instanceId}`);
       const playerChannel = echo.private(`player.${playerId}`);
 
+      // Runs on the first connection and again after every reconnect.
+      gameChannel.subscribed(() => resyncRef.current());
+
       gameChannel.listen(".game-control-event", (data: any) => {
+        updateCount.current++;
         switch (data.command) {
           case "end":
             navigate("/play/end");
@@ -228,6 +389,11 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
             break;
           case "previous-question":
           case "next-question":
+            stateKey.current = gameStateKey(
+              data.currentRound?.id,
+              data.currentQuestion?.id,
+              data.currentQuestion?.started_at
+            );
             setRoundFinished(false);
             setRound(data.currentRound);
             setCurrentQuestion(data.currentQuestion);
@@ -304,7 +470,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     if (!currentQuestionId) return;
     const answer = selectedAnswers.get(currentQuestionId);
 
-    await fetch(`${constants.baseApiUrl}/player-answers`, {
+    const request = fetch(`${constants.baseApiUrl}/player-answers`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -318,6 +484,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
         is_tiebreak_answer: isTiebreaking,
       }),
     });
+    pendingAnswer.current = request;
+    await request;
 
     if (isTiebreaking) {
       fetchInfo();
