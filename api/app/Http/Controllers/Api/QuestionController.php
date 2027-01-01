@@ -65,7 +65,7 @@ class QuestionController extends Controller
         
         $question = Question::create($validated);
         
-        $answers = $validated['answers'];
+        $answers = $validated['answers'] ?? [];
         foreach ($answers as $answer) {
             $answer['question_id'] = $question->id;
             Answer::create($answer);
@@ -103,7 +103,7 @@ class QuestionController extends Controller
         $this->authorizeRound($request->input('round_id'));
 
         $validated = $request->validated();
-        $answers = $validated['answers'];
+        $answers = $validated['answers'] ?? [];
         Answer::where('question_id', $question->id)->delete();
         foreach ($answers as $answer) {
             $answer['question_id'] = $question->id;

@@ -1,9 +1,8 @@
 import { useRouteError } from "react-router-dom";
-import { Backdrop, Owl } from "../../game/Art";
+import { Owl } from "../../game/Art";
 
 const Page = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) => (
   <div className="landing landing-login">
-    <Backdrop />
     <main>
       <div className="landing-join">
         <Owl mood="sad" />

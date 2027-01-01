@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { execSync } from "child_process";
 
@@ -11,6 +11,7 @@ try {
 
 export default defineConfig({
   plugins: [react()],
+  test: { include: ["src/**/*.test.ts"] },
   define: {
     __BUILD_VERSION__: JSON.stringify(gitTag),
   },

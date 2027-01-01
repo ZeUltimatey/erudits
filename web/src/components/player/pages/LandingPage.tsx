@@ -4,7 +4,7 @@ import InstanceCard from "../../ui/InstanceCard";
 import { useEffect, useState } from "react";
 import { useToast } from "../../universal/Toast";
 import { RotateCcw, Settings2 } from "lucide-react";
-import { Backdrop, Logo, Owl } from "../../../game/Art";
+import { Logo, Owl, Terminal } from "../../../game/Art";
 import { PlayerLocalStorage } from "../enum/PlayerLocalStorage";
 import { playerHeaders } from "../../../playerAuth";
 
@@ -87,7 +87,6 @@ export const LandingPage = () => {
 
   return (
     <div className="landing">
-      <Backdrop />
       <header>
         <Logo />
         <button className="btn btn-quiet" onClick={() => navigate("/admin/games")}>
@@ -96,6 +95,7 @@ export const LandingPage = () => {
       </header>
       <main>
         <div className="landing-join">
+          <p className="prompt">$ erudīts --spēlēt</p>
           <h1>Cik daudz tu zini?</h1>
           <p>Ievadi kodu no lielā ekrāna un spēlē līdzi savā telefonā vai datorā.</p>
           <form onSubmit={handleJoin}>
@@ -120,7 +120,14 @@ export const LandingPage = () => {
             </button>
           )}
         </div>
-        <Owl className="landing-owl" />
+        <Terminal className="landing-window" title="erudits.sh">
+          <Owl className="landing-owl" />
+          <ol>
+            <li>ievadi kodu</li>
+            <li>atbildi telefonā</li>
+            <li>uzvari</li>
+          </ol>
+        </Terminal>
       </main>
       {!!gameInstances.length && (
         <section>

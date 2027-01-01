@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, LogOut, Pause, Send, WifiOff, X } from "lucide-react";
-import { Backdrop, Logo, Owl, Shape } from "../../../game/Art";
+import { Logo, Owl, Shape } from "../../../game/Art";
 import { timeLeft, useServerNow } from "../../../game/clock";
 import { Media } from "../../../game/Media";
 import { Podium, Timer } from "../../../game/Stage";
@@ -406,8 +406,7 @@ export const Play = () => {
   };
 
   return (
-    <div className={`player phase-${playerId ? state?.phase : "join"}`}>
-      <Backdrop />
+    <div className={`player phase-${playerId ? state?.phase : "join"}`} data-tone={((state?.round?.number ?? 1) - 1) % 3}>
       <header>
         <Logo />
         {state?.round && left !== null && !state.buzzers.on && <Timer left={left} total={state.round.answer_time * 1000} />}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { constants } from "../../../constants";
 import { getCurrentUser } from "../../universal/functions";
 import { useNavigate } from "react-router-dom";
-import { Backdrop, Owl } from "../../../game/Art";
+import { Owl } from "../../../game/Art";
 
 const errors: Record<string, string> = {
   account: "Šim kontam nav piekļuves Erudītam.",
@@ -52,7 +52,6 @@ const AdminLogin = () => {
 
   return (
     <div className="landing landing-login">
-      <Backdrop />
       <main>
         <div className="landing-join">
           <Owl mood={error ? "sad" : "idle"} />

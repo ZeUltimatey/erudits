@@ -1,6 +1,6 @@
 import { QRCodeSVG } from "qrcode.react";
 import { Bell, Check, Clock, Pause, Smartphone, Users } from "lucide-react";
-import { Backdrop, Logo, Owl, Shape } from "./Art";
+import { Logo, Owl, Shape, Terminal } from "./Art";
 import { formatTime, timeLeft, useServerNow } from "./clock";
 import { hasMedia, Media } from "./Media";
 import { HostState, Standing } from "./types";
@@ -74,13 +74,10 @@ export const Stage = ({
               <div className="st-code">{state.code}</div>
             </div>
             <div className="st-qr">
-              <QRCodeSVG value={url} bgColor="#fff4dd" fgColor="#0d2b2e" level="M" />
+              <QRCodeSVG title="QR kods, kas atver spēli" value={url} bgColor="#ffffff" fgColor="#0f172a" level="M" />
             </div>
           </div>
-          <div className="st-players">
-            <span>
-              <Users /> {plural(players.length, "spēlētājs", "spēlētāji")}
-            </span>
+          <Terminal className="st-players" title={`speletaji.log: ${plural(players.length, "spēlētājs", "spēlētāji")}`}>
             <ul>
               {players.slice(0, 40).map((p) => (
                 <li key={p.id}>{p.name}</li>
@@ -88,7 +85,7 @@ export const Stage = ({
               {players.length > 40 && <li>+{players.length - 40}</li>}
               {players.length === 0 && <em>Gaidām pirmo spēlētāju…</em>}
             </ul>
-          </div>
+          </Terminal>
         </div>
       );
     }
@@ -222,8 +219,7 @@ export const Stage = ({
 
   return (
     <div className="stage-box">
-      <div className={`stage phase-${phase} ${state.buzzers.on ? "has-buzzers" : ""}`}>
-        <Backdrop />
+      <div className={`stage phase-${phase} ${state.buzzers.on ? "has-buzzers" : ""}`} data-tone={((round?.number ?? 1) - 1) % 3}>
         <header>
           <Logo />
           {round && !["standings", "finished", "round_intro"].includes(phase) && (

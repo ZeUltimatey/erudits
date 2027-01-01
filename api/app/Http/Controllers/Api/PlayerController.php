@@ -131,6 +131,7 @@ class PlayerController extends Controller
 
     public function adjustPoints(Request $request) {
         $this->authorizePlayers($request->input('player_id'));
+        $request->validate(['amount' => 'required|integer|between:-10000,10000']);
 
         $player = Player::where('id', $request->player_id)->first();
         if($player) {

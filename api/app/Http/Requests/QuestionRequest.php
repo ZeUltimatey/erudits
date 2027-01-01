@@ -28,7 +28,10 @@ class QuestionRequest extends FormRequest
             'guidelines' => 'string|nullable',
             'image_url' => 'string|nullable',
             'round_id' => 'required|string',
-            'answers' => 'array|nullable'
+            'answers' => 'array|nullable',
+            'answers.*.id' => 'string|nullable',
+            'answers.*.text' => 'string|required',
+            'answers.*.is_correct' => 'boolean|required',
         ];
     }
 }

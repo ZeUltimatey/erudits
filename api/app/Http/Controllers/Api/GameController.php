@@ -170,6 +170,7 @@ class GameController extends Controller
             $newGame = $originalGame->replicate();
             $newGame->id = Str::uuid()->toString();
             $newGame->title = $originalGame->title . ' (kopija)';
+            $newGame->last_activation = null;
             $newGame->save();
 
             $originalRounds = $originalGame->rounds()->get();

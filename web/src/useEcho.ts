@@ -10,7 +10,8 @@ const echo = new Echo({
   wsHost: import.meta.env.VITE_APP_HOST,
   wsPort: import.meta.env.VITE_APP_PORT,
   cluster: import.meta.env.VITE_APP_CLUSTER,
-  forceTLS: true,
+  // Only the tests talk to a local server without TLS.
+  forceTLS: import.meta.env.VITE_APP_SCHEME !== "http",
   encrypted: true,
   disableStats: true,
   enabledTransports: ["ws", "wss"],
