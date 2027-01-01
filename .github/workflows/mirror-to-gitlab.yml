@@ -1,0 +1,41 @@
+name: Mirror to GitLab
+
+# Copies every branch and tag from GitHub to gitlab.edijs.org. Branches that
+# exist only in GitLab are left alone. Can also be started by hand, to catch up
+# after GitLab was down.
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-to-gitlab
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to GitLab
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_PROJECT: root/erudits2
+        run: |
+          git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.edijs.org/${GITLAB_PROJECT}.git"
+          # GitLab may be restarting, so try for a few minutes.
+          for wait in 20 60 120 0; do
+            git push gitlab '+refs/remotes/origin/*:refs/heads/*' '+refs/tags/*:refs/tags/*' && exit 0
+            sleep "$wait"
+          done
+          exit 1
