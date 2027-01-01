@@ -6,6 +6,8 @@ export interface IQuestion {
   is_text_answer: boolean;
   guidelines: string;
   image_url: string;
+  audio_url?: string | null;
+  video_url?: string | null;
   answers: AnswerType[];
   open_answers: string;
   round_id: string;

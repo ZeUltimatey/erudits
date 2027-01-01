@@ -7,7 +7,7 @@ use App\Models\Buzzer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\GameInstance;
-use App\Events\GameControlEvent;
+use App\Services\GameFlow;
 use App\Events\BuzzerEvent;
 use Illuminate\Support\Str;
 use App\Http\Requests\BuzzerRequest;
@@ -18,28 +18,6 @@ use App\Events\PlayerEvent;
 
 class BuzzerController extends Controller
 {
-
-    public function initialize(Request $request) {
-        $this->authorizeInstance($request->input('instance_id'));
-
-        $instance = GameInstance::find($request->instance_id);
-        $instance->buzzers_mode = 1;
-        $instance->save();
-        broadcast(new GameControlEvent($instance->id, 'buzzers-start'));
-
-        return response()->json(['message' => 'Buzzers initialized']);
-    }
-
-    public function deinitialize(Request $request) {
-        $this->authorizeInstance($request->input('instance_id'));
-
-        $instance = GameInstance::find($request->instance_id);
-        $instance->buzzers_mode = 0;
-        $instance->save();
-        broadcast(new GameControlEvent($instance->id, 'buzzers-stop'));
-
-        return response()->json(['message' => 'Buzzers deinitialized']);
-    }
 
     public function buzz(BuzzerRequest $request) {
         $buzzingPlayer = $this->authorizePlayerToken($request, $request->input('player_id'));
@@ -71,6 +49,7 @@ class BuzzerController extends Controller
 
             $player->buzzer_enabled = false;
             $player->save();
+            $instance->increment('state_version');
 
             return [$player, null];
         });
@@ -80,35 +59,11 @@ class BuzzerController extends Controller
         }
 
         broadcast(new BuzzerEvent($player->instance_id, $player->id, $player->player_name));
+        app(GameFlow::class)->broadcast($player->instance_id); // Everybody sees who was first.
     
         return response()->json(['message' => 'Buzzed']);
     }
     
-
-    public function deactivateAll(Request $request) {
-        $this->authorizeInstance($request->input('instance_id'));
-
-        $buzzers = Buzzer::where('instance_id', $request->instance_id)->get();
-        $instance = GameInstance::find($request->instance_id);
-        if($instance->buzzers_mode == 0) {
-            return response()->json(['message' => 'Buzzers are not initialized']);
-        }
-
-        foreach($buzzers as $buzzer) {
-            $buzzer->active = 0;
-            $buzzer->save();
-        }
-
-        $players = Player::where('instance_id', $request->instance_id)->get();
-        foreach($players as $player) {
-            $player->buzzer_enabled = true;
-            $player->save();
-        }
-        $instance->save();
-        broadcast(new GameControlEvent($instance->id, 'buzzers-enabled'));
-
-        return response()->json(['message' => 'Buzzers enabled']);
-    }
 
     public function toggleBuzzers(Request $request) {
         $this->authorizeInstance($request->input('instance_id'));
@@ -141,19 +96,6 @@ class BuzzerController extends Controller
     public function index()
     {
         //
-    }
-
-    public function getInstanceBuzzers(string $instanceId)
-    {
-        $this->authorizeInstance($instanceId);
-
-        $buzzers = Buzzer::with('player:id,player_name')
-            ->where('instance_id', $instanceId)
-            ->where('active', true)
-            ->orderBy('buzzed_at')
-            ->get();
-
-        return response()->json(['buzzers' => $buzzers], 200);
     }
 
     /**

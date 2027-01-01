@@ -18,6 +18,8 @@ class Question extends Model
         'is_text_answer',
         'guidelines',
         'image_url',
+        'audio_url',
+        'video_url',
         'round_id',
         'order'
     ];

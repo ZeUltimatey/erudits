@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\GameState;
 use App\Http\Controllers\Controller;
 use App\Models\PlayerAnswer;
 use Illuminate\Http\Request;
@@ -12,10 +13,8 @@ use App\Models\Answer;
 use Illuminate\Support\Facades\Log;
 use Exception;
 use App\Events\RefreshPlayersEvent;
-use App\Events\TiebreakAnswerEvent;
 use App\Models\Question;
 use App\Models\GameInstance;
-use App\Models\UsedAdditionalQuestions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -51,7 +50,7 @@ class PlayerAnswerController extends Controller
         $question = Question::with('round')->findOrFail($request->input('question_id'));
         $given = trim((string) $request->input('answer', ''));
 
-        [$player, $playerAnswer, $isTiebreak] = DB::transaction(function () use ($playerId, $question, $given) {
+        $player = DB::transaction(function () use ($playerId, $question, $given) {
             // Locked, so answers sent at the same moment are counted one by one.
             $player = Player::whereKey($playerId)->lockForUpdate()->firstOrFail();
             $instance = GameInstance::findOrFail($player->instance_id);
@@ -59,25 +58,26 @@ class PlayerAnswerController extends Controller
 
             abort_unless($instance->game_started, 409, 'The game is not running.');
 
-            $tiebreak = UsedAdditionalQuestions::where('game_instance_id', $instance->id)
-                ->where('question_id', $question->id)->latest('id')->first();
-            // Only the tied players may answer. Older rows do not say who they were.
-            if ($tiebreak?->player_ids !== null && !in_array($player->id, $tiebreak->player_ids, true)) {
-                $tiebreak = null;
-            }
-            $isOpen = $tiebreak || ($round->id === $instance->current_round
-                && ($round->is_test || $question->id === $instance->current_question));
+            $state = new GameState($instance);
+            abort_if($instance->paused_at || $instance->buzzers_mode, 409, 'Answers are not accepted now.');
+            // Only the tied players may answer a tiebreak.
+            $isOpen = match ($instance->phase) {
+                'tiebreak' => $question->id === $state->question?->id && in_array($player->id, $state->tiebreak->player_ids ?? [], true),
+                'question' => $round->id === $instance->current_round && ($round->is_test || $question->id === $instance->current_question),
+                default => false,
+            };
             abort_unless($isOpen, 409, 'This question is not open.');
 
-            $openedAt = $tiebreak ? $tiebreak->created_at : ($instance->started_at ? Carbon::parse($instance->started_at) : null);
+            $openedAt = $instance->started_at ? Carbon::parse($instance->started_at) : null;
             abort_if($openedAt === null
-                || now()->greaterThan($openedAt->copy()->addSeconds((int) ceil($round->answer_time) + self::LATE_ANSWER_GRACE_SECONDS)),
+                || now()->getTimestampMs() > $state->deadline() + self::LATE_ANSWER_GRACE_SECONDS * 1000,
                 409, 'Time is up.');
 
+            // The player is locked already. Locking here too made players block each other.
             $previous = PlayerAnswer::where('player_id', $player->id)
                 ->where('question_id', $question->id)
                 ->where('instance_id', $instance->id)
-                ->lockForUpdate()->first();
+                ->first();
             // Only test rounds let players change an answer, unless the host opened the question again.
             abort_if($previous && !$round->is_test && $previous->created_at->greaterThanOrEqualTo($openedAt),
                 409, 'Already answered.');
@@ -99,7 +99,7 @@ class PlayerAnswerController extends Controller
             $player->save();
 
             $previous?->delete();
-            $playerAnswer = PlayerAnswer::create([
+            PlayerAnswer::create([
                 'id' => Str::uuid()->toString(),
                 'player_id' => $player->id,
                 'question_id' => $question->id,
@@ -110,77 +110,23 @@ class PlayerAnswerController extends Controller
                 'points_awarded' => $points,
             ]);
 
-            return [$player, $playerAnswer, (bool) $tiebreak];
+            return $player;
         });
 
-        if ($isTiebreak) {
-            broadcast(new TiebreakAnswerEvent(
-                $player->instance_id,
-                $player->id,
-                $player->player_name,
-                $question->title,
-                $playerAnswer->answer_id ? Answer::find($playerAnswer->answer_id)->text : (string) $playerAnswer->answer_text,
-                (string) Answer::where('question_id', $question->id)->where('is_correct', true)->value('text'),
-                $playerAnswer->is_answer_correct,
-                now()->timestamp
-            ));
+        try {
+            broadcast(new RefreshPlayersEvent($player->instance_id, null)); // Host only: someone has answered.
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         return response()->json(200);
     }
 
-    /** Ignores punctuation and extra spaces, keeps letters of every alphabet. */
+    /** Ignores capital letters, punctuation and extra spaces, keeps letters of every alphabet. */
     private function normalizeAnswer(?string $text): string
     {
-        return trim(preg_replace('/\s+/u', ' ', preg_replace('/[^\p{L}\p{M}\p{N}\s]/u', '', mb_scrub((string) $text))));
+        return trim(preg_replace('/\s+/u', ' ', preg_replace('/[^\p{L}\p{M}\p{N}\s]/u', '', mb_strtolower(mb_scrub((string) $text)))));
     }
-
-    public function getInstanceAnswers(string $gameInstanceId)
-    {   
-        $this->authorizeInstance($gameInstanceId);
-
-        Log::info('Getting answers for game instance ' . $gameInstanceId);
-        try{
-            $instancePlayers = Player::where('instance_id', $gameInstanceId)->get();
-            $answers = PlayerAnswer::with(['player', 'question'])
-                ->where('instance_id', $gameInstanceId)
-                ->get()
-                ->groupBy('player_id');
-
-            $results = [];
-
-            foreach ($instancePlayers as $player) {
-                $playerId = $player->id;
-                $playerAnswers = $answers[$playerId] ?? [];
-                $questions = [];
-
-                foreach ($playerAnswers as $answer) {
-                    $answerModel = Answer::find($answer->answer_id);
-
-                    $questions[] = [
-                        'id' => $answer->question->id,
-                        'title' => $answer->question->title,
-                        'answer' => $answerModel?->text ?? $answer->answer_text,
-                        'is_correct' => $answerModel?->is_correct ?? $answer->is_answer_correct,
-                    ];
-                }
-
-
-                $results[] = [
-                    'player_name' => $player->player_name ?? 'Unknown Player',
-                    'questions' => $questions,
-                    'round_finished' => $player->round_finished,
-                ];
-            }
-
-            return response()->json($results);
-        }
-        catch(\Exception $e) {
-            Log::error('Error getting answers for game instance ' . $gameInstanceId . ': ' . $e->getMessage());
-            return response()->json(['message' => 'Error getting answers for game instance.'], 500);
-        }
-    }
-
 
     /**
      * Display the specified resource.

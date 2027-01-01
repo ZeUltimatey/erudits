@@ -59,33 +59,12 @@ export const ConfirmationProvider = ({ children }: { children: ReactNode }) => {
 
   const ConfirmationDialog = () =>
     isOpen && (
-      <div className="fixed flex place-items-center justify-center z-40 top-0 bg-black bg-opacity-20 w-screen overflow-hidden h-screen">
-        <div className="min-w-96  rounded-md  bg-white  shadow-md">
-          <div className="flex place-items-center py-2 px-4 justify-between">
-            <div className="flex place-items-center gap-2">
-              <i className="fa-solid fa-circle-exclamation text-xl"></i>
-              <h2 className="font-bold">Uzmanību!</h2>
-            </div>
-            <button onClick={handleCancel}>
-              <i className="fa-xmark fa-solid text-xl"></i>
-            </button>
-          </div>
-          <div className="pb-4 pt-4 px-16 gap-8 flex flex-col place-items-center justify-center">
-            <p className="font-semibold text-xl">{message}</p>
-            <div className="flex gap-8">
-              <button
-                className="px-6 py-1 w-36 bg-slate-200 font-bold hover:bg-opacity-70 rounded-md shadow-sm transition-all text-lg"
-                onClick={handleConfirm}
-              >
-                Jā
-              </button>
-              <button
-                className="px-6 py-1 text-white text-lg font-bold hover:bg-opacity-70 w-36 shadow-sm  transition-all bg-[#E63946] rounded-md"
-                onClick={handleCancel}
-              >
-                Nē
-              </button>
-            </div>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Apstiprinājums">
+        <div>
+          <h2>{message}</h2>
+          <div className="modal-actions">
+            <button className="btn" onClick={handleCancel}>Atcelt</button>
+            <button className="btn btn-primary" autoFocus onClick={handleConfirm}>Jā</button>
           </div>
         </div>
       </div>

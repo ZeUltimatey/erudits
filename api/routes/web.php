@@ -19,9 +19,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-// Question images. No session or cookies needed.
-Route::get('/images/{name}', [QuestionController::class, 'image'])
-    ->where('name', '[A-Za-z0-9]{40}\.(jpg|jpeg|png)')
+// Pictures, sound and video of questions. No session or cookies needed.
+Route::get('/images/{name}', [QuestionController::class, 'media'])
+    ->where('name', '[A-Za-z0-9]{40}\.(jpg|jpeg|png|webp|gif|mp3|m4a|aac|ogg|oga|wav|mp4|m4v|mov|webm)')
     ->withoutMiddleware('web');
 
 

@@ -44,8 +44,8 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             // A whole class plays from one school address, so the limit per address is high.
             return $request->user()
-                ? Limit::perMinute(120)->by('user:'.$request->user()->id)
-                : Limit::perMinute(900)->by('ip:'.$request->ip());
+                ? Limit::perMinute(600)->by('user:'.$request->user()->id)
+                : Limit::perMinute(3000)->by('ip:'.$request->ip());
         });
 
         // Slows down guessing of game codes.

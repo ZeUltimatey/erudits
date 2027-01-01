@@ -2,25 +2,29 @@ import { useEffect, useState } from "react";
 import { constants } from "../../../constants";
 import { IGame } from "../interface/IGame";
 import { useToast } from "../../universal/Toast";
-import { SpinnerCircularFixed } from "spinners-react";
-import { localizeError, localizeSuccess } from "../../../localization";
+import { useNavigate } from "react-router-dom";
+import { localizeError } from "../../../localization";
+
+// No letters and digits that look alike on a projector.
+const randomCode = () =>
+  Array.from(
+    crypto.getRandomValues(new Uint8Array(4)),
+    (n) => "ABCDEFGHJKLMNPRSTUVZ23456789"[n % 28]
+  ).join("");
 
 export const ActivationModal = ({
   game,
   onClose,
 }: {
   game: IGame;
-  onClose: (succeess?: boolean) => void;
+  onClose: () => void;
 }) => {
   const [isLoading, setIsLoading] = useState(false);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(randomCode);
+  const navigate = useNavigate();
   const [privateGame, setPrivateGame] = useState(false);
   const [expiryDate, setExpiryDate] = useState(new Date());
   const showToast = useToast();
-
-  const handleCancel = () => {
-    onClose();
-  };
 
   const getTomorrow = () => {
     const tomorrow = new Date();
@@ -56,18 +60,13 @@ export const ActivationModal = ({
       }),
     });
 
+    const data = await response.json();
+    setIsLoading(false);
     if (response.ok) {
-      const data = await response.json();
-      console.log(localizeSuccess(data.message));
-      showToast(true, localizeSuccess(data.message));
-      onClose(true);
+      navigate(`/admin/panel/${data.id}`);
     } else {
-      const data = await response.json();
-      console.log(localizeError(data.message));
       showToast(false, localizeError(data.message));
     }
-    setIsLoading(false);
-    onClose();
   };
 
   const setCodeValue = (e: {
@@ -84,97 +83,36 @@ export const ActivationModal = ({
   };
 
   return (
-    <div className="absolute flex place-items-center justify-center z-40 top-0 bg-black bg-opacity-20 w-screen overflow-hidden h-screen">
-      <div className="min-w-96  rounded-md  bg-white  shadow-md">
-        <div className="flex place-items-center py-2 px-4 justify-between">
-          <div className="flex place-items-center gap-2">
-            <i className="fa-solid fa-circle-exclamation text-xl"></i>
-            <h2 className="font-bold">Spēles aktivizēšana</h2>
-          </div>
-          <button disabled={isLoading} onClick={handleCancel}>
-            <i className="fa-xmark fa-solid text-xl"></i>
-          </button>
+    <div className="modal" role="dialog" aria-modal="true" aria-label="Sākt spēli">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleConfirm();
+        }}
+      >
+        <h2>Sākt spēli</h2>
+        <p>{game.title}</p>
+        <label htmlFor="code">Kods, ar ko spēlētāji pievienosies</label>
+        <input id="code" className="modal-code" autoComplete="off" value={code} onChange={setCodeValue} />
+        <label htmlFor="expiryDate">Aktīva līdz</label>
+        <input
+          id="expiryDate"
+          min={getTomorrow().toISOString().split("T")[0]}
+          type="date"
+          value={expiryDate.toISOString().split("T")[0]}
+          onChange={(e) => {
+            if (e.target.valueAsDate) setExpiryDate(e.target.valueAsDate);
+          }}
+        />
+        <label className="cr-check">
+          <input type="checkbox" checked={privateGame} onChange={() => setPrivateGame(!privateGame)} />
+          Nerādīt sākumlapā (pievienoties var tikai ar kodu)
+        </label>
+        <div className="modal-actions">
+          <button type="button" className="btn" disabled={isLoading} onClick={() => onClose()}>Atcelt</button>
+          <button className="btn btn-primary" disabled={isLoading}>{isLoading ? "Atver…" : "Atvērt spēli"}</button>
         </div>
-        <div className="pb-4 pt-4 px-16 gap-4 flex flex-col place-items-center justify-center">
-          <p className="font-semibold text-lg">Spēle "{game.title}"</p>
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="code" className="font-semibold">
-                Pieslēgšanās kods
-              </label>
-              <input
-                className="w-80 h-8 bg-slate-100 shadow-sm px-2 text-center text-xl font-bold"
-                type="text"
-                placeholder="123ABC"
-                value={code}
-                onChange={setCodeValue}
-                min={3}
-                id="code"
-                max={6}
-              />
-            </div>
-            <div className="flex gap-2 place-items-center">
-              <input
-                id="privateGame"
-                className="h-6 w-6 bg-slate-100 shadow-sm px-1 text-xl font-bold accent-[#E63946]"
-                type="checkbox"
-                checked={privateGame}
-                onChange={() => setPrivateGame(!privateGame)}
-              />
-              <label htmlFor="privateGame" className="font-semibold">
-                Privāta spēle
-              </label>
-              <i
-                title="Privātas spēles nav redzamas lokālajā tīklā un ir pieejamas tikai ar kodu."
-                className="fa-solid fa-info-circle text-sm text-gray-400"
-              ></i>
-            </div>
-            <div className="flex gap-2 place-items-center">
-              <label htmlFor="expiryDate" className="font-semibold">
-                Aktīvs līdz
-              </label>
-              <input
-                id="expiryDate"
-                className="bg-slate-100 shadow-sm p-1 border-1 border-slate-400"
-                min={getTomorrow().toISOString().split("T")[0]}
-                type="date"
-                value={expiryDate.toISOString().split("T")[0]}
-                onChange={(e) => {
-                  if (e.target.valueAsDate) {
-                    setExpiryDate(e.target.valueAsDate);
-                  }
-                }}
-              />
-            </div>
-          </div>
-          <div className="flex gap-8">
-            <button
-              className="px-6 py-1 w-36 bg-slate-200 font-bold hover:bg-opacity-70 rounded-md shadow-sm transition-all text-lg"
-              onClick={handleCancel}
-              disabled={isLoading}
-            >
-              Atcelt
-            </button>
-            <button
-              disabled={isLoading}
-              className="px-6 py-1 text-white text-lg font-bold hover:bg-opacity-70 w-36 shadow-sm  transition-all disabled:bg-slate-400 bg-[#E63946] rounded-md"
-              onClick={handleConfirm}
-            >
-              {isLoading ? (
-                <div className="mx-auto w-6">
-                  <SpinnerCircularFixed
-                    color="#fff"
-                    size={24}
-                    thickness={180}
-                  />
-                </div>
-              ) : (
-                "Aktivizēt"
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
+      </form>
     </div>
   );
 };

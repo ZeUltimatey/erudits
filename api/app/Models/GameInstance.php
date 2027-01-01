@@ -20,8 +20,17 @@ class GameInstance extends Model
         'current_question',
         'started_at',
         'game_started',
-        'buzzers_mode'
+        'buzzers_mode',
+        'phase',
+        'extra_seconds',
+        'paused_at',
+        'auto_mode',
+        'flow_settings',
     ];
+
+    protected $attributes = ['phase' => 'lobby', 'state_version' => 0, 'extra_seconds' => 0, 'auto_mode' => true];
+
+    protected $casts = ['flow_settings' => 'array', 'extra_seconds' => 'float', 'auto_mode' => 'boolean'];
 
     public function game() {
         return $this->belongsTo(Game::class);

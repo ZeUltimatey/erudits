@@ -36,11 +36,9 @@ Route::get('/auth/sso/callback', [SsoController::class, 'callback']);
 Route::post('/join', [GameInstanceController::class, 'join'])->middleware('throttle:join');
 Route::post('/create-player', [PlayerController::class, 'createPlayer'])->middleware('throttle:create-player');
 
-Route::get('/round-info/{instance_id}', [GameInstanceController::class, 'roundInfo']);
-Route::get('/round-questions/{instance_id}', [GameInstanceController::class, 'roundQuestions']);
-Route::get('/current-question/{instance_id}', [GameInstanceController::class, 'currentQuestion']);
 
 
+Route::get('/play-state/{instance_id}', [GameInstanceController::class, 'playState']);
 Route::post('/player-answers', [PlayerAnswerController::class, 'store']);
 
 Route::post('/buzz', [BuzzerController::class, 'buzz']);
@@ -83,6 +81,8 @@ Route::group(['middleware' => 'auth:sanctum'], function() {
     //questions
     Route::apiResource('/questions', QuestionController::class);
     Route::get('/create-question/{round_id}', [QuestionController::class, 'create']);
+    Route::post('/question-media/{question_id}/{kind}', [QuestionController::class, 'uploadMedia'])->whereIn('kind', ['image', 'audio', 'video']);
+    Route::delete('/question-media/{question_id}/{kind}', [QuestionController::class, 'removeMedia'])->whereIn('kind', ['image', 'audio', 'video']);
     Route::post('/question-image/{question_id}', [QuestionController::class, 'uploadImage']);
 
     //answers
@@ -92,15 +92,11 @@ Route::group(['middleware' => 'auth:sanctum'], function() {
     //game-instances
     Route::post('/activate', [GameInstanceController::class, 'activate']);
     Route::get('/status/{game_id}', [GameInstanceController::class, 'status']);
+    Route::get('/host-state/{instance_id}', [GameInstanceController::class, 'hostState']);
+    Route::post('/game-flow', [GameInstanceController::class, 'flow']);
     Route::get('/instance-game/{instance_id}', [GameInstanceController::class, 'instanceGame']);
-    Route::get('/game-controller-info/{instance_id}', [GameInstanceController::class, 'questionInfo']);
 
-    Route::post('/next-round', [GameInstanceController::class, 'nextRound']);
-    Route::post('/previous-round', [GameInstanceController::class, 'previousRound']);
-    Route::post('/next-question', [GameInstanceController::class, 'nextQuestion']);
-    Route::post('/previous-question', [GameInstanceController::class, 'previousQuestion']);
 
-    Route::post('/game-control', [GameInstanceController::class, 'gameControl']);
 
     //players
     Route::get('/players/{instance_id}', [PlayerController::class, 'index']);
@@ -110,16 +106,10 @@ Route::group(['middleware' => 'auth:sanctum'], function() {
     Route::post('/adjust-points', [PlayerController::class, 'adjustPoints']);
 
     //player-answers
-    Route::get('/player-answers/{gameInstanceId}', [PlayerAnswerController::class, 'getInstanceAnswers']);
     Route::put('/player-answers', [PlayerAnswerController::class, 'update']);
 
-    Route::post('/tiebreak', [GameInstanceController::class, 'tiebreak']);
 
     //buzzer
-    Route::post('/buzzer-start', [BuzzerController::class, 'initialize']);
-    Route::post('/buzzer-stop', [BuzzerController::class, 'deinitialize']);
-    Route::post('/buzzer-clear', [BuzzerController::class, 'deactivateAll']);
-    Route::get('/buzzers/{instance_id}', [BuzzerController::class, 'getInstanceBuzzers']);
     Route::post('/buzzers-toggle', [BuzzerController::class, 'toggleBuzzers']);
 
     // PLAYERS

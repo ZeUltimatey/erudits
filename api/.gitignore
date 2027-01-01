@@ -17,4 +17,5 @@ yarn-error.log
 /.idea
 /.vscode
 /public
-version.txt.phpunit.result.cache
+version.txt
+.phpunit.result.cache

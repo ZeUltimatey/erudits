@@ -132,33 +132,52 @@ class QuestionController extends Controller
         return response()->json(null, 204);
     }
 
-    public function uploadImage(Request $request) {
-        $question = Question::findOrFail($request->question_id);
+    /** What may be added to a question: file types and the largest size in kilobytes. */
+    private const MEDIA = [
+        'image' => ['types' => 'jpeg,png,jpg,webp,gif', 'max' => 8192],
+        'audio' => ['types' => 'mp3,m4a,aac,ogg,oga,wav', 'max' => 30720],
+        'video' => ['types' => 'mp4,m4v,webm,mov', 'max' => 81920],
+    ];
 
-        $round = Round::findOrFail($question->round_id);
+    public function uploadMedia(Request $request, string $question_id, string $kind)
+    {
+        $question = $this->authorizeQuestion($question_id);
+        ['types' => $types, 'max' => $max] = self::MEDIA[$kind];
+        $request->validate([$kind => "required|file|extensions:$types|mimetypes:".($kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif' : 'audio/*,video/*,application/ogg,application/octet-stream')."|max:$max"]);
+        $file = $request->file($kind);
 
-        $this->authorize('manage', Game::findOrFail($round->game_id));
+        // Random name, so media of coming questions cannot be guessed. Kept in
+        // storage, which the web server can already write; media() serves it.
+        $name = Str::random(40).'.'.strtolower($file->getClientOriginalExtension());
+        abort_unless($file->storeAs('images', $name, 'local'), 500, 'File could not be saved.');
+        $question->update(["{$kind}_url" => "/images/$name"]);
 
-        $request->validate([
-            'image' => 'required|image|mimes:jpeg,png,jpg|max:4096',
-        ]);
-
-        // Random name, so images of coming questions cannot be guessed. Kept in
-        // storage, which the web server can already write; image() serves them.
-        $imageName = Str::random(40).'.'.$request->image->extension();
-        abort_unless($request->image->storeAs('images', $imageName, 'local'), 500, 'Image could not be saved.');
-
-        $question->image_url = "/images/" . $imageName;
-        $question->save();
-
-        return response()->json(['message' => 'Image uploaded successfully.', 'image_url' => $question->image_url], 200);
+        return response()->json(['message' => 'Image uploaded successfully.', "{$kind}_url" => $question["{$kind}_url"]]);
     }
 
-    public function image(string $name)
+    /** Only takes it off the question: copies of the game may still use the file. */
+    public function removeMedia(string $question_id, string $kind)
+    {
+        $this->authorizeQuestion($question_id)->update(["{$kind}_url" => null]);
+
+        return response()->json(['message' => 'Question successfully updated.']);
+    }
+
+    public function uploadImage(Request $request)
+    {
+        return $this->uploadMedia($request, $request->question_id, 'image');
+    }
+
+    public function media(string $name)
     {
         $path = Storage::disk('local')->path("images/$name");
         abort_unless(is_file($path), 404);
 
-        return response()->file($path, ['Cache-Control' => 'public, max-age=86400']);
+        $types = ['mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'ogg' => 'audio/ogg', 'oga' => 'audio/ogg', 'wav' => 'audio/wav',
+            'mp4' => 'video/mp4', 'm4v' => 'video/mp4', 'mov' => 'video/quicktime', 'webm' => 'video/webm'];
+        $type = $types[pathinfo($name, PATHINFO_EXTENSION)] ?? null;
+
+        // Answers range requests, which phones need to play sound and video.
+        return response()->file($path, ['Cache-Control' => 'public, max-age=86400'] + ($type ? ['Content-Type' => $type] : []));
     }
 }

@@ -3,10 +3,11 @@ import InstanceCard from "../../ui/InstanceCard";
 import { useEffect, useState } from "react";
 import { useToast } from "../../universal/Toast";
 import { constants } from "../../../constants";
-import { SpinnerCircularFixed } from "spinners-react";
+import { RotateCcw, Settings2 } from "lucide-react";
+import { Backdrop, Logo, Owl } from "../../../game/Art";
 import { PlayerLocalStorage } from "../enum/PlayerLocalStorage";
 import { IGameSessionStorage } from "../interface/IGameSessionStorage";
-import { localizeError, localizeSuccess } from "../../../localization";
+import { localizeError } from "../../../localization";
 import { playerHeaders } from "../../../playerAuth";
 
 interface IGameInstance {
@@ -17,7 +18,13 @@ interface IGameInstance {
 
 export const LandingPage = () => {
   const navigate = useNavigate();
-  const [code, setCode] = useState("");
+  // The QR code on the main screen carries the game code.
+  const [code, setCode] = useState(() =>
+    (new URLSearchParams(window.location.search).get("kods") ?? "")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 6)
+      .toUpperCase()
+  );
   const showToast = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [existingGameCode, setExistingGameCode] = useState("");
@@ -85,12 +92,12 @@ export const LandingPage = () => {
         })
       );
 
-      showToast(true, localizeSuccess(data.message));
-      navigate("/play/lobby");
+      navigate("/play");
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(false);
     showToast(false, localizeError(data?.error) ?? "Kļūda meklējot spēli");
   };
 
@@ -149,94 +156,53 @@ export const LandingPage = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-gradient-to-r from-[#31587A] to-[#3C3266]">
-      {!!existingGameCode && (
-        <div className="bg-white slide-down flex flex-col gap-3 lg:w-1/6 w-[90%] place-items-center justify-center shadow-lg rounded-b-md fixed top-0 left-0 right-0 mx-auto pt-4 z-50">
-          <div className="flex gap-2 mx-8">
-            <i className="fa-solid fa-circle-info text-xl text-[#E63946]"></i>
-            <p className="font-semibold text-lg">Jums ir iesākta spēle</p>
-          </div>
-          <button
-            onClick={handleJoinExisting}
-            className="font-[Manrope] w-full px-2 py-1 bg-[#E63946] rounded-b-md shadow-lg text-white text-md font-bold hover:bg-opacity-80 transition-all hover:cursor-pointer"
-          >
-            Pievienoties
-          </button>
-        </div>
-      )}
-      <form onSubmit={handleJoin} className="flex flex-col w-screen h-screen">
-        <div className="flex flex-col w-full h-full place-items-center justify-center gap-8">
-          <p className="text-white lg:text-5xl text-3xl font-semibold font-[Manrope]">
-            Sistēma "Erudīts 2"
-          </p>
-          <div className="flex flex-col gap-4">
-            <div className="flex lg:flex-row flex-col lg:gap-0 gap-4 place-items-center">
+    <div className="landing">
+      <Backdrop />
+      <header>
+        <Logo />
+        <button className="btn btn-quiet" onClick={() => navigate("/admin/games")}>
+          <Settings2 /> Vadītājiem
+        </button>
+      </header>
+      <main>
+        <div className="landing-join">
+          <h1>Cik daudz tu zini?</h1>
+          <p>Ievadi kodu no lielā ekrāna un spēlē līdzi savā telefonā vai datorā.</p>
+          <form onSubmit={handleJoin}>
+            <label htmlFor="code">Spēles kods</label>
+            <div>
               <input
-                placeholder="Spēles kods"
-                type="text"
-                className="font-[Manrope] lg:h-14 h-12 lg:rounded-e-none rounded-md shadow-lg lg:text-4xl text-2xl font-semibold lg:px-6 text-center focus:outline-none"
+                id="code"
+                placeholder="ABC123"
+                autoComplete="off"
+                autoCapitalize="characters"
                 value={code}
                 onChange={setCodeValue}
               />
-              {!isLoading && (
-                <input
-                  className="font-[Manrope] w-32 lg:h-14 h-12 bg-[#E63946] lg:rounded-s-none rounded-md shadow-lg text-white text-lg lg:text-2xl font-bold hover:bg-opacity-80 transition-all hover:cursor-pointer"
-                  type="submit"
-                  value="Spēlēt"
-                />
-              )}
-              {isLoading && (
-                <button
-                  disabled
-                  className="w-32 lg:h-14 h-12 bg-slate-400 rounded-md shadow-lg"
-                >
-                  <div className="w-10 mx-auto">
-                    <SpinnerCircularFixed
-                      size={40}
-                      thickness={180}
-                      color="#fff"
-                    ></SpinnerCircularFixed>
-                  </div>
-                </button>
-              )}
+              <button className="btn btn-primary" disabled={isLoading}>
+                {isLoading ? "Meklē…" : "Spēlēt"}
+              </button>
             </div>
-          </div>
+          </form>
+          {!!existingGameCode && (
+            <button className="landing-resume" onClick={handleJoinExisting}>
+              <RotateCcw /> Tev ir iesākta spēle. <b>Turpināt</b>
+            </button>
+          )}
         </div>
-
-        {gameInstances.length > 0 && (
-          <div className="text-center animate-bounce">
-            <p className="text-white font-semibold text-2xl">
-              Pieejamās spēles
-            </p>
-            <i className="fa-solid fa-chevron-down text-3xl text-white"></i>
-          </div>
-        )}
-      </form>
+        <Owl className="landing-owl" />
+      </main>
       {!!gameInstances.length && (
-        <div className="bg-black bg-opacity-25 h-auto p-12">
-          <div className="grid lg:grid-cols-3 grid-cols-1 w-full gap-12">
-            {gameInstances?.map((instance, index) => (
-              <InstanceCard
-                key={index}
-                title={instance.title}
-                description={instance.description}
-                code={instance.code}
-                postJoin={postJoin}
-              />
+        <section>
+          <h2>Spēles, kas gaida spēlētājus</h2>
+          <div>
+            {gameInstances.map((instance) => (
+              <InstanceCard key={instance.code} {...instance} postJoin={postJoin} />
             ))}
           </div>
-        </div>
+        </section>
       )}
-      <div className="bg-black bg-opacity-30 flex h-24 p-12 place-items-center justify-center lg:justify-between">
-        <p className="text-white">{version}</p>
-        <button
-          onClick={() => navigate("/admin/games")}
-          className="px-4 py-2 bg-[#E63946] rounded-md text-center shadow-lg text-white font-semibold hover:bg-opacity-50 transition-all lg:block hidden hover:cursor-pointer"
-        >
-          <i className="fa-solid fa-right-to-bracket me-2"></i>
-          <span className="text-center h-8">Administratora panelis</span>
-        </button>
-      </div>
+      <footer>{version && version !== "unknown" ? `Erudīts ${version}` : "Erudīts"}</footer>
     </div>
   );
 };

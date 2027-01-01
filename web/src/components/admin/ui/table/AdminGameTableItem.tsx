@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { Copy, Gamepad2, Pencil, Play, Trash2 } from "lucide-react";
 import { IGame } from "../../interface/IGame";
 import { constants } from "../../../../constants";
 import { useToast } from "../../../universal/Toast";
 import { useConfirmation } from "../../../universal/ConfirmationWindowContext";
 import { useNavigate } from "react-router-dom";
-import { AdminSessionStorage } from "../../enum/AdminSessionStorage";
 import { localizeError, localizeSuccess } from "../../../../localization";
 
 export const AdminGameTableItem = ({
@@ -14,8 +13,6 @@ export const AdminGameTableItem = ({
   game: IGame;
   onActivationModalOpen: (game: IGame) => void;
 }) => {
-  const [expanded, setExpanded] = useState(false);
-
   const showToast = useToast();
   const confirm = useConfirmation();
   const navigate = useNavigate();
@@ -25,12 +22,8 @@ export const AdminGameTableItem = ({
       return;
     }
 
-    sessionStorage.setItem(
-      AdminSessionStorage.gameCreator,
-      JSON.stringify(game)
-    );
 
-    navigate("/admin/games/editor/game/" + game.id);
+    navigate("/admin/games/" + game.id);
   };
 
   const gameAction = async () => {
@@ -96,102 +89,26 @@ export const AdminGameTableItem = ({
     return;
   };
 
+  const active = !!game.activeGameInstance;
+  const locked = active ? "Vispirms beidz aktīvo spēli" : undefined;
   return (
-    <li className="flex flex-col font-[Manrope] bg-white rounded-md">
-      <div className="flex w-full ">
-        <div
-          onClick={() => (expanded ? setExpanded(false) : setExpanded(true))}
-          className="rounded-s-md  p-2 px-8 grow hover:cursor-pointer"
-        >
-          <div className="flex gap-6">
-            <span className="w-80 font-semibold">{game.title}</span>
-            <div className="w-[1px] bg-gray-400"></div>
-            <span>{game.created_at.slice(0, 10)}</span>
-          </div>
-          <div></div>
-        </div>
-        <button
-          onClick={gameAction}
-          className="w-32 text-lg bg-[#E63946] text-white font-semibold hover:bg-opacity-50 transition-all hover:cursor-pointer"
-        >
-          {!!game.activeGameInstance ? "Panelis" : "Spēlēt"}
-        </button>
-        <div
-          onClick={() => (expanded ? setExpanded(false) : setExpanded(true))}
-          className="hover:cursor-pointer rounded-e-md bg-white p-2 px-8"
-        >
-          {!expanded && (
-            <i className="fa-solid fa-chevron-down text-gray-400"></i>
-          )}
-          {expanded && <i className="fa-solid fa-chevron-up text-gray-400"></i>}
-        </div>
+    <li className="game-card" data-active={active}>
+      <div>
+        <h2>{game.title}</h2>
+        <p>{game.description}</p>
+        <small>
+          {game.roundCount} kārtas · {game.questionCount} jautājumi ·{" "}
+          {game.last_activation ? `spēlēta ${game.last_activation.slice(0, 10)}` : "vēl nav spēlēta"}
+        </small>
       </div>
-      {expanded && (
-        <div className="pb-6 px-8 pt-2 flex justify-between h-full">
-          <div className="flex flex-col gap-4">
-            <span>{game.description}</span>
-            <table className="text-center">
-              <thead>
-                <tr>
-                  <th className="pe-4">Pēdējoreiz spēlēta</th>
-                  <th className="pe-4">Kārtas</th>
-                  <th className="pe-4">Jautājumi</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="pe-4">
-                    {game.last_activation?.slice(0, 10) ?? "nav spēlēta"}
-                  </td>
-                  <td className="pe-4">{game.roundCount}</td>
-                  <td className="pe-4">{game.questionCount}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div className="flex place-items-end gap-4">
-            <button
-              onClick={openEditor}
-              disabled={!!game.activeGameInstance}
-              className={`group w-8 h-8 ${
-                !!game.activeGameInstance && "opacity-50 cursor-not-allowed"
-              }`}
-            >
-              <i
-                className={`fa-solid fa-gear text-2xl text-gray-400 ${
-                  !!!game.activeGameInstance && "group-hover:text-black"
-                }`}
-              ></i>
-            </button>
-            <button
-              onClick={duplicateGame}
-              disabled={!!game.activeGameInstance}
-              className={`group w-8 h-8 ${
-                !!game.activeGameInstance && "opacity-50 cursor-not-allowed"
-              }`}
-            >
-              <i
-                className={`fa-solid fa-clone text-2xl text-gray-400 ${
-                  !!!game.activeGameInstance && "group-hover:text-black"
-                }`}
-              ></i>
-            </button>
-            <button
-              className={`group w-8 h-8 ${
-                !!game.activeGameInstance && "opacity-50 cursor-not-allowed"
-              }`}
-              disabled={!!game.activeGameInstance}
-              onClick={deleteGame}
-            >
-              <i
-                className={`fa-solid fa-trash text-2xl text-gray-400 ${
-                  !!!game.activeGameInstance && "group-hover:text-black"
-                }`}
-              ></i>
-            </button>
-          </div>
-        </div>
-      )}
+      <div className="game-card-actions">
+        <button className="icon-btn" aria-label="Labot spēli" title={locked ?? "Labot"} disabled={active} onClick={openEditor}><Pencil /></button>
+        <button className="icon-btn" aria-label="Kopēt spēli" title={locked ?? "Kopēt"} disabled={active} onClick={duplicateGame}><Copy /></button>
+        <button className="icon-btn" aria-label="Dzēst spēli" title={locked ?? "Dzēst"} disabled={active} onClick={deleteGame}><Trash2 /></button>
+        <button className={`btn ${active ? "btn-gold" : "btn-primary"}`} onClick={gameAction}>
+          {active ? <><Gamepad2 /> Vadīt spēli</> : <><Play /> Sākt</>}
+        </button>
+      </div>
     </li>
   );
 };

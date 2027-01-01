@@ -14,7 +14,6 @@ use App\Models\Round;
 use App\Models\UsedAdditionalQuestions;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
@@ -62,7 +61,7 @@ class FairPlayTest extends TestCase
 
     private function open(Question $question): void
     {
-        $this->instance->update(['current_round' => $question->round_id, 'current_question' => $question->id, 'started_at' => now()]);
+        $this->instance->refresh()->update(['current_round' => $question->round_id, 'current_question' => $question->id, 'started_at' => now(), 'extra_seconds' => 0, 'phase' => 'question']);
     }
 
     private function answer(Question $question, ?string $answer, array $extra = [])
@@ -125,7 +124,7 @@ class FairPlayTest extends TestCase
     public function test_test_round_answers_can_change_without_extra_points(): void
     {
         [$q, $right, $wrong] = $this->question(['is_test' => true]);
-        $this->instance->update(['current_round' => $q->round_id, 'started_at' => now()]);
+        $this->instance->update(['current_round' => $q->round_id, 'started_at' => now(), 'phase' => 'question']);
         foreach ([[$right, 5], [$right, 5], [$wrong, 0], [$right, 5]] as [$answer, $points]) {
             $this->answer($q, $answer->id)->assertOk();
             $this->assertPoints($points);
@@ -162,12 +161,14 @@ class FairPlayTest extends TestCase
         $this->open($q);
         [$extra, $right] = $this->question(['is_additional' => true, 'points' => 3]);
         $this->answer($extra, $right->id)->assertStatus(409);
-        UsedAdditionalQuestions::create(['game_instance_id' => $this->instance->id, 'question_id' => $extra->id]);
+        $this->player('B');
+        $this->flow('tiebreak', ['player_ids' => Player::pluck('id')->all()])->assertOk();
         $this->answer($extra, $right->id)->assertOk();
         $this->answer($extra, $right->id)->assertStatus(409);
         $this->assertPoints(3);
 
         $this->player->update(['is_disqualified' => true]);
+        $this->open($q);
         $this->answer($q, Answer::where('question_id', $q->id)->where('is_correct', true)->value('id'))->assertOk();
         $this->assertPoints(3);
     }
@@ -177,18 +178,14 @@ class FairPlayTest extends TestCase
         [$q] = $this->question();
         [$later] = $this->question(in: $q->round);
         $this->open($q);
-        $id = $this->instance->id;
-        foreach (['round-info', 'round-questions', 'current-question'] as $page) {
-            $this->getJson("/api/$page/$id")->assertNotFound();
-            $this->withHeaders(['X-Player-Id' => $this->player->id, 'X-Player-Token' => 'bad'])->getJson("/api/$page/$id")->assertForbidden();
-            $this->withHeaders(['X-Player-Id' => $this->player->id, 'X-Player-Token' => 'token-A']);
-            $this->assertStringNotContainsString($later->id, $this->getJson("/api/$page/$id")->assertOk()->assertSee($q->id)->getContent());
-            $this->flushHeaders();
-        }
+        $page = "/api/play-state/{$this->instance->id}";
+        $this->getJson($page)->assertNotFound();
+        $this->withHeaders(['X-Player-Id' => $this->player->id, 'X-Player-Token' => 'bad'])->getJson($page)->assertForbidden();
+        $this->withHeaders(['X-Player-Id' => $this->player->id, 'X-Player-Token' => 'token-A']);
+        $this->assertStringNotContainsString($later->id, $this->getJson($page)->assertOk()->assertSee($q->id)->getContent());
 
         $q->round->update(['is_test' => true]);
-        $this->withHeaders(['X-Player-Id' => $this->player->id, 'X-Player-Token' => 'token-A'])
-            ->getJson("/api/round-questions/$id")->assertSee($later->id);
+        $this->getJson($page)->assertSee($later->id);
     }
 
     public function test_disqualified_player_cannot_buzz_or_come_back(): void
@@ -219,40 +216,14 @@ class FairPlayTest extends TestCase
         $from('192.0.2.2')->postJson('/api/join', ['code' => 'zzz'])->assertNotFound();
     }
 
+    private function flow(string $action, array $data = [])
+    {
+        return $this->host('game-flow', $data + ['action' => $action]);
+    }
+
     private function host(string $url, array $data = [])
     {
         return $this->actingAs(User::sole(), 'sanctum')->postJson("/api/$url", $data + ['instance_id' => $this->instance->id]);
-    }
-
-    public function test_next_on_the_last_question_does_not_open_it_again(): void
-    {
-        [$q, $right, $wrong] = $this->question();
-        $this->instance->update(['current_round' => $q->round_id]);
-        $this->host('next-question')->assertOk();
-        $openedAt = $this->instance->fresh()->started_at;
-        $this->assertNotNull($openedAt);
-        $this->answer($q, $wrong->id)->assertOk();
-        $this->travel(5)->seconds();
-
-        foreach (['next-question', 'previous-question'] as $button) {
-            $this->host($button)->assertStatus(400);
-            $this->assertEquals($openedAt, $this->instance->fresh()->started_at);
-            $this->answer($q, $right->id)->assertStatus(409);
-        }
-        $this->assertPoints(0);
-    }
-
-    public function test_next_and_previous_question_start_the_clock(): void
-    {
-        [$first] = $this->question();
-        $second = Question::create(['title' => 'Q2', 'is_text_answer' => false, 'round_id' => $first->round_id, 'order' => 2]);
-        $this->open($first);
-        foreach (['next-question' => $second, 'previous-question' => $first] as $button => $question) {
-            $this->travel(60)->seconds();
-            $this->host($button)->assertOk();
-            $this->assertSame($question->id, $this->instance->fresh()->current_question);
-            $this->assertEqualsWithDelta(now()->timestamp, Carbon::parse($this->instance->fresh()->started_at)->timestamp, 1);
-        }
     }
 
     public function test_only_the_first_buzz_counts_and_is_broadcast(): void
@@ -270,11 +241,11 @@ class FairPlayTest extends TestCase
         Event::assertDispatchedTimes(BuzzerEvent::class, 1);
         $this->assertTrue((bool) $other->fresh()->buzzer_enabled);
 
-        $this->host('buzzer-clear')->assertOk();
+        $this->flow('buzzers-clear')->assertOk();
         $buzz($other, 'B')->assertOk();
         Event::assertDispatchedTimes(BuzzerEvent::class, 2);
 
-        $this->host('buzzer-clear')->assertOk();
+        $this->flow('buzzers-clear')->assertOk();
         $this->instance->update(['buzzers_mode' => 0]);
         $buzz($other, 'B')->assertStatus(400)->assertJson(['message' => 'Buzzers are not initialized']);
     }
@@ -283,8 +254,10 @@ class FairPlayTest extends TestCase
     {
         [$q, $right] = $this->question(['is_additional' => true, 'points' => 3]);
         $tied = $this->player('B');
-        $this->host('tiebreak', ['player_ids' => [$tied->id]])->assertOk();
-        $this->assertSame([$tied->id], UsedAdditionalQuestions::sole()->player_ids);
+        $third = $this->player('C');
+        $this->flow('tiebreak', ['player_ids' => [$tied->id]])->assertStatus(422);
+        $this->flow('tiebreak', ['player_ids' => [$tied->id, $third->id]])->assertOk();
+        $this->assertEqualsCanonicalizing([$tied->id, $third->id], UsedAdditionalQuestions::sole()->player_ids);
         $this->answer($q, $right->id)->assertStatus(409);
         $this->assertPoints(0);
 

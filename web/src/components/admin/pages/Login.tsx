@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { constants } from "../../../constants";
 import { getCurrentUser } from "../../universal/functions";
 import { useNavigate } from "react-router-dom";
+import { Backdrop, Owl } from "../../../game/Art";
 
 const errors: Record<string, string> = {
   account: "Šim kontam nav piekļuves Erudītam.",
@@ -50,19 +51,19 @@ const AdminLogin = () => {
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen overflow-x-hidden bg-gradient-to-r from-[#31587A] to-[#3C3266] place-items-center justify-center gap-12">
-      <h1 className="text-white font-bold text-4xl">Autorizācija</h1>
-      {error && (
-        <p role="alert" className="text-white text-lg">
-          {error}
-        </p>
-      )}
-      <button
-        onClick={startLogin}
-        className="flex h-12 w-80 items-center justify-center rounded-md bg-[#E63946] text-xl font-bold text-white shadow-lg transition-all hover:bg-opacity-50"
-      >
-        Ienākt ar edijs.org kontu
-      </button>
+    <div className="landing landing-login">
+      <Backdrop />
+      <main>
+        <div className="landing-join">
+          <Owl mood={error ? "sad" : "idle"} />
+          <h1>Spēļu vadītājiem</h1>
+          <p>Veido spēles un vadi tās uz lielā ekrāna.</p>
+          {error && <p role="alert">{error}</p>}
+          <button onClick={startLogin} className="btn btn-primary btn-big">
+            Ienākt ar edijs.org kontu
+          </button>
+        </div>
+      </main>
     </div>
   );
 };
