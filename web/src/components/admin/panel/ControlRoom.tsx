@@ -46,6 +46,17 @@ const nextLabel = (state: GameState, outline?: Outline) => {
   }
 };
 
+const phaseName = (state: GameState) => {
+  if (state.ended || state.phase === "finished") return "Spēle galā";
+  if (state.paused_at) return "Pauze";
+  if (state.buzzers.on) return "Zummeri";
+  const names: Record<string, string> = {
+    lobby: "Gaidām spēlētājus", round_intro: "Sākas kārta", question: state.round?.is_test ? "Tests" : "Jautājums",
+    reveal: "Atbilde", tiebreak: "Neizšķirts", tiebreak_reveal: "Atbilde", standings: "Rezultāti",
+  };
+  return names[state.phase] ?? "";
+};
+
 const Outline = ({ outline, state, jump }: { outline: Outline; state: GameState; jump: (data: object, text: string) => void }) => (
   <ol className="cr-outline">
     {outline.rounds.map((round) => {
@@ -312,16 +323,16 @@ export const ControlRoom = () => {
         <button type="button" className="cr-code" onClick={copyCode} title="Kopēt saiti spēlētājiem">
           <small>Kods</small> {state.code} <Copy />
         </button>
-        <button type="button" className="btn btn-primary" onClick={() => setPresent(true)}>
+        <button type="button" className="btn btn-primary" aria-label="Rādīt šeit" onClick={() => setPresent(true)}>
           <Presentation /> <span>Rādīt šeit</span>
         </button>
-        <button type="button" className="btn btn-gold" title="Atver otrā logā televizoram vai projektoram" onClick={() => window.open(`/admin/screen/${instanceId}`, `screen-${instanceId}`, "popup,width=1280,height=720")}>
+        <button type="button" className="btn btn-gold cr-window" title="Atver otrā logā televizoram vai projektoram" onClick={() => window.open(`/admin/screen/${instanceId}`, `screen-${instanceId}`, "popup,width=1280,height=720")}>
           <Monitor /> <span>Otrs logs</span>
         </button>
         {state.ended ? (
           <button type="button" className="btn" onClick={() => navigate("/admin/games")}>Aizvērt</button>
         ) : (
-          <button type="button" className="btn btn-quiet" onClick={end}>Beigt spēli</button>
+          <button type="button" className="btn btn-quiet" aria-label="Beigt spēli" onClick={end}>Beigt <span>spēli</span></button>
         )}
       </header>
       {!online && <p className="pl-banner">Nav savienojuma. Mēģinām vēlreiz…</p>}
@@ -342,7 +353,25 @@ export const ControlRoom = () => {
           <Stage host={host} preview />
         </div>
 
-        {transport}
+        <div className="cr-status">
+          <p>
+            <b>{phaseName(state)}</b>
+            {state.round && state.phase !== "finished" && <span>{state.round.title}{state.question?.number ? `, ${state.question.number}. jautājums no ${state.round.question_count}` : ""}</span>}
+          </p>
+          {answering && !state.buzzers.on && host.expected > 0 && (
+            <p><span>Atbildēja {host.answered} no {host.expected}</span><meter min={0} max={host.expected} value={host.answered} aria-label="Cik spēlētāju atbildēja" /></p>
+          )}
+        </div>
+
+        <div className="cr-dock">
+          {state.buzzers.on && (
+            <div className="cr-buzz">
+              <p>{state.buzzers.player ? <><b>{state.buzzers.player.name}</b> nospieda pirmais</> : "Gaidām, kurš nospiedīs pirmais…"}</p>
+              {judge}
+            </div>
+          )}
+          {transport}
+        </div>
         {state.phase === "lobby" && players.length < 2 && (
           <p className="cr-hint">Spēli var sākt, kad pievienojušies vismaz divi spēlētāji. Spied "Rādīt šeit", lai visi redz kodu.</p>
         )}
@@ -373,12 +402,6 @@ export const ControlRoom = () => {
           </div>
         )}
 
-        {state.buzzers.on && (
-          <div className="cr-buzz">
-            <p>{state.buzzers.player ? <><b>{state.buzzers.player.name}</b> nospieda pirmais</> : "Gaidām, kurš nospiedīs pirmais…"}</p>
-            {judge}
-          </div>
-        )}
         {secret && answering && <p className="cr-secret"><small>Redzi tikai tu</small> Pareizā atbilde: <b>{secret}</b></p>}
       </section>
 

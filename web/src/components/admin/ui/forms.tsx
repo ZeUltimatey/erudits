@@ -3,18 +3,19 @@ import { Check, Plus, Save, Trash2 } from "lucide-react";
 import { Shape } from "../../../game/Art";
 import { IRound } from "../interface/IRound";
 import { AnswerType } from "../../universal/AnswerType";
-import { MediaChanges, MediaFields, MediaKind } from "./MediaFields";
+import { MediaChanges, MediaFields, MediaKind, useMediaSource } from "./MediaFields";
 
 type Submit = (e: any) => void;
 
 const Form = ({
-  title, busy, onSubmit, children,
+  title, busy, onSubmit, children, aside,
 }: {
-  title: string; busy: boolean; onSubmit: Submit; children: ReactNode;
+  title: string; busy: boolean; onSubmit: Submit; children: ReactNode; aside?: ReactNode;
 }) => (
-  <form className="ed-form" onSubmit={onSubmit}>
+  <form className="ed-form" data-preview={!!aside} onSubmit={onSubmit}>
     <h1>{title}</h1>
-    {children}
+    <div className="ed-fields">{children}</div>
+    {aside}
     <div className="ed-save">
       <button className="btn btn-primary btn-big" disabled={busy}>
         <Save /> {busy ? "Saglabā…" : "Saglabāt"}
@@ -36,6 +37,31 @@ const Toggle = ({
     </span>
   </label>
 );
+
+/** How the question looks on a player's phone, while it is being written. */
+const Preview = ({ title, text, guidelines, answers, image, changes }: {
+  title: string; text: boolean; guidelines: string; answers: AnswerType[]; image?: string | null; changes: MediaChanges;
+}) => {
+  const src = useMediaSource(changes.image === null ? null : image, changes.image ?? undefined);
+  return (
+    <aside className="ed-preview" aria-label="Tā to redzēs spēlētāji">
+      <p>Tā to redzēs spēlētāji</p>
+      <div>
+        <h2>{title || "Jautājuma teksts"}</h2>
+        {src && <img src={src} alt="" />}
+        {text ? (
+          <span className="ed-preview-text">{guidelines || "Tava atbilde"}</span>
+        ) : (
+          <ul>
+            {answers.map((a, i) => a.text?.trim() && (
+              <li key={i} data-color={i % 4}><Shape index={i} /> {a.text} {!!a.is_correct && <Check aria-label="Pareizā" />}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </aside>
+  );
+};
 
 export const GameForm = ({
   title, setTitle, description, setDescription, busy, onSubmit,
@@ -99,7 +125,7 @@ export const QuestionForm = (p: {
     p.setAnswers(answers.map((a, i) => (i === index ? { ...a, ...part } : a)));
   const add = (is_correct: boolean) => p.setAnswers([...answers, { id: "", text: "", is_correct }]);
   return (
-    <Form title="Jautājums" busy={p.busy} onSubmit={p.onSubmit}>
+    <Form title="Jautājums" busy={p.busy} onSubmit={p.onSubmit} aside={<Preview title={p.question} text={p.isOpenAnswer} guidelines={p.guidelines} answers={answers} image={p.mediaUrls.image} changes={p.media} />}>
       <label className="ed-field">
         Jautājuma teksts
         <textarea rows={2} placeholder="Kā sauca pirmo Latvijas prezidentu?" value={p.question} onChange={(e) => p.setQuestion(e.target.value.replace(/\n/g, " "))} />

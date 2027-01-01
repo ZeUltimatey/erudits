@@ -8,6 +8,7 @@ import { LogOut, Plus } from "lucide-react";
 import { Logo, Owl } from "../../../game/Art";
 import { useEffect, useState } from "react";
 import { IGame } from "../interface/IGame";
+import { count } from "../../../game/words";
 import { ActivationModal } from "../ui/ActivationModal";
 
 export const AdminGames = () => {
@@ -64,23 +65,35 @@ export const AdminGames = () => {
     );
   if (!authorized) return <div className="cr-loading">Ielādē spēles…</div>;
 
-  const shown = (games ?? []).filter((game) =>
-    game.title.toLocaleLowerCase("lv").includes(search.trim().toLocaleLowerCase("lv"))
-  );
+  // A game that is being played comes first.
+  const shown = (games ?? [])
+    .filter((game) => game.title.toLocaleLowerCase("lv").includes(search.trim().toLocaleLowerCase("lv")))
+    .sort((a, b) => Number(!!b.activeGameInstance) - Number(!!a.activeGameInstance));
+  const running = (games ?? []).filter((game) => game.activeGameInstance).length;
+  const questions = (games ?? []).reduce((sum, game) => sum + Number(game.questionCount ?? 0), 0);
 
   return (
     <div className="games">
       <header className="cr-top">
         <Logo />
-        <h1>Manas spēles</h1>
+        <span className="cr-top-gap" />
         <button className="btn btn-quiet" disabled={isLoading} onClick={logout}>
           <LogOut /> <span>Iziet</span>
         </button>
-        <button className="btn btn-primary" disabled={isLoading} onClick={createGame}>
-          <Plus /> Jauna spēle
-        </button>
       </header>
       <main>
+        <div className="games-head">
+          <div>
+            <h1>Manas spēles</h1>
+            <p>
+              {count(games?.length ?? 0, "spēle", "spēles")} · {count(questions, "jautājums", "jautājumi")}
+              {running > 0 && <b> · {running} notiek tagad</b>}
+            </p>
+          </div>
+          <button className="btn btn-primary btn-big" disabled={isLoading} onClick={createGame}>
+            <Plus /> Jauna spēle
+          </button>
+        </div>
         {(games?.length ?? 0) > 5 && (
           <input
             type="search"
@@ -96,6 +109,7 @@ export const AdminGames = () => {
             <p>Te vēl nav nevienas spēles. Izveido pirmo!</p>
           </div>
         )}
+        {games?.length !== 0 && shown.length === 0 && <p className="games-none">Nevienas spēles ar šādu nosaukumu nav.</p>}
         <ul>
           {shown.map((game) => (
             <AdminGameTableItem

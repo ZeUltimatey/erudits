@@ -42,11 +42,8 @@ export const MediaFields = ({
   </div>
 );
 
-const MediaField = ({
-  kind, label, accept, icon, url, file, onPick,
-}: {
-  kind: MediaKind; label: string; accept: string; icon: JSX.Element; url?: string | null; file?: File; onPick: (file: File | null) => void;
-}) => {
+/** The address of a picked file, or of the one already saved. */
+export const useMediaSource = (url?: string | null, file?: File) => {
   const [local, setLocal] = useState<string>();
   useEffect(() => {
     if (!file) return setLocal(undefined);
@@ -54,7 +51,15 @@ const MediaField = ({
     setLocal(created);
     return () => URL.revokeObjectURL(created);
   }, [file]);
-  const src = local ?? (url ? constants.baseImgUrl + url : undefined);
+  return local ?? (url ? constants.baseImgUrl + url : undefined);
+};
+
+const MediaField = ({
+  kind, label, accept, icon, url, file, onPick,
+}: {
+  kind: MediaKind; label: string; accept: string; icon: JSX.Element; url?: string | null; file?: File; onPick: (file: File | null) => void;
+}) => {
+  const src = useMediaSource(url, file);
 
   return (
     <div className="media-field" data-filled={!!src}>

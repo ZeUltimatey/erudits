@@ -11,9 +11,10 @@ const check = async (page: Page, where: string) => {
   expect.soft(extra, `${where} scrolls sideways`).toBeLessThanOrEqual(0);
   const header = await page.evaluate(() => {
     const element = document.querySelector("header");
-    if (!element?.firstElementChild) return true;
-    const [first, last] = [element.firstElementChild!, element.lastElementChild!].map((child) => child.getBoundingClientRect());
-    return first === last || first.top < last.bottom && last.top < first.bottom && first.right <= last.left;
+    const shown = [...(element?.children ?? [])].filter((child) => child.checkVisibility());
+    if (shown.length < 2) return true;
+    const [first, last] = [shown[0], shown[shown.length - 1]].map((child) => child.getBoundingClientRect());
+    return first.top < last.bottom && last.top < first.bottom && first.right <= last.left;
   });
   expect.soft(header, `${where}: header in one row`).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${where.replace(/ /g, "-")}.png` });

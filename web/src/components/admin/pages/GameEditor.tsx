@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Film, Image as ImageIcon, Music, Plus, Settings2, Trash2 } from "lucide-react";
+import { ArrowLeft, Film, Image as ImageIcon, Music, Plus, Settings2, Trash2 } from "lucide-react";
 import { v4 as uuid } from "uuid";
 import { Logo } from "../../../game/Art";
 import { hostCall } from "../../../game/api";
@@ -30,6 +30,9 @@ export const GameEditor = () => {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
   const [attempt, setAttempt] = useState(0);
+  // A phone shows either the list or one form. A bigger screen shows both.
+  const [listed, setListed] = useState(!itemId);
+  useEffect(() => setListed(!itemId), [itemId]);
   const navigate = useNavigate();
   const showToast = useToast();
   const confirm = useConfirmation();
@@ -203,8 +206,9 @@ export const GameEditor = () => {
   };
 
   return (
-    <div className="ed">
+    <div className="ed" data-view={listed ? "list" : "form"}>
       <header className="cr-top">
+        <button type="button" className="btn btn-quiet ed-back" onClick={() => { setListed(true); navigate(base); }}><ArrowLeft /> Saturs</button>
         <Logo />
         <h1>{game.title}</h1>
         <Link className="btn btn-quiet" to="/admin/games" onClick={leave}>Uz spēlēm</Link>
@@ -213,13 +217,13 @@ export const GameEditor = () => {
         <nav className="ed-nav" aria-label="Spēles saturs">
           <section>
             <div data-current={!kind}>
-              <Link className="ed-open" to={base}><Settings2 /> <b>Par spēli</b> {game.changed && <em title="Nesaglabāts" />}</Link>
+              <Link className="ed-open" to={base} onClick={() => setListed(false)}><Settings2 /> <b>Par spēli</b> {game.changed && <em title="Nesaglabāts" />}</Link>
             </div>
           </section>
           {rounds.map((r) => (
             <section key={r.id}>
               <div data-current={r.id === itemId}>
-                <Link className="ed-open" to={`${base}/round/${r.id}`} title={r.title}><b>{r.title || "Bez nosaukuma"}</b> {r.changed && <em title="Nesaglabāts" />}</Link>
+                <Link className="ed-open" to={`${base}/round/${r.id}`} title={r.title}><b>{r.title || "Bez nosaukuma"}</b> <small>{r.is_additional ? "neizšķirtam" : `${r.is_test ? "tests · " : ""}${Number(r.answer_time) || 0} s · ${r.points || 0} p`}</small> {r.changed && <em title="Nesaglabāts" />}</Link>
                 <button type="button" className="icon-btn" aria-label={`Dzēst kārtu: ${r.title}`} onClick={() => remove("rounds", r)}><Trash2 /></button>
               </div>
               {questions.filter((q) => q.round_id === r.id).map((q, i) => (
