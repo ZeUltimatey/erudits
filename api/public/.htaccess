@@ -1,7 +1,7 @@
-# Question videos may be up to 80 MB, PHP allows 2 MB by default.
+# Files of a question may be up to 100 MB, PHP allows 2 MB by default.
 <IfModule php_module>
-    php_value upload_max_filesize 82M
-    php_value post_max_size 84M
+    php_value upload_max_filesize 100M
+    php_value post_max_size 104M
 </IfModule>
 
 <IfModule mod_rewrite.c>

@@ -2,6 +2,11 @@ version: "3.8"
 
 services:
     app:
+        # So that one busy game cannot slow down the whole computer.
+        cpus: 4
+        mem_limit: 2g
+        memswap_limit: 2g
+        pids_limit: 300
         build:
             context: .
             dockerfile: Dockerfile
@@ -28,6 +33,10 @@ services:
             - erudits-network
 
     db:
+        cpus: 2
+        mem_limit: 2g
+        memswap_limit: 2g
+        pids_limit: 500
         image: mysql:8.0
         container_name: erudits-mysql
         command: --port=3307
@@ -44,6 +53,10 @@ services:
             - erudits-network
 
     phpmyadmin:
+        cpus: 0.5
+        mem_limit: 256m
+        memswap_limit: 256m
+        pids_limit: 100
         image: phpmyadmin:latest
         ports:
             # the phpmyadmin image listens on 80 inside the container, not 85
@@ -56,6 +69,10 @@ services:
             - erudits-network
 
     soketi:
+        cpus: 1
+        mem_limit: 512m
+        memswap_limit: 512m
+        pids_limit: 100
         image: quay.io/soketi/soketi:1.4-16-debian
         ports:
             # soketi listens on its default internal ports 6001 (websockets) and 9601 (metrics),

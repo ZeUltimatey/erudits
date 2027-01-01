@@ -19,7 +19,7 @@ use Exception;
 class PlayerController extends Controller
 {
     // Far above any real game, stops a stranger from filling the lobby endlessly.
-    private const MAX_PLAYERS = 300;
+    private const MAX_PLAYERS = 100;
 
     public function createPlayer(PlayerRequest $request)
     {

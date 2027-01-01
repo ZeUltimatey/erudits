@@ -7,9 +7,9 @@ export type MediaKind = "image" | "audio" | "video";
 export type MediaChanges = Partial<Record<MediaKind, File | null>>;
 
 const KINDS: { kind: MediaKind; label: string; accept: string; maxMb: number; icon: JSX.Element }[] = [
-  { kind: "image", label: "Attēls", accept: ".jpg,.jpeg,.png,.webp,.gif", maxMb: 8, icon: <ImageIcon /> },
-  { kind: "audio", label: "Skaņa", accept: ".mp3,.m4a,.aac,.ogg,.wav", maxMb: 30, icon: <Music /> },
-  { kind: "video", label: "Video", accept: ".mp4,.m4v,.webm,.mov", maxMb: 80, icon: <Film /> },
+  { kind: "image", label: "Attēls", accept: ".jpg,.jpeg,.png,.webp,.gif", maxMb: 100, icon: <ImageIcon /> },
+  { kind: "audio", label: "Skaņa", accept: ".mp3,.m4a,.aac,.ogg,.wav", maxMb: 100, icon: <Music /> },
+  { kind: "video", label: "Video", accept: ".mp4,.m4v,.webm,.mov", maxMb: 100, icon: <Film /> },
 ];
 
 export const MediaFields = ({
@@ -31,7 +31,8 @@ export const MediaFields = ({
         url={changes[kind] === null ? null : urls[kind]}
         file={changes[kind] ?? undefined}
         onPick={(file) => {
-          if (file && file.size > maxMb * 1024 * 1024) {
+          // Cloudflare refuses anything over 104 857 600 bytes, and the request is a bit bigger than the file.
+          if (file && file.size > maxMb * 1_000_000) {
             onError(`${label}: fails ir par lielu (līdz ${maxMb} MB).`);
             return;
           }

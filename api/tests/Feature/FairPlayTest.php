@@ -270,13 +270,13 @@ class FairPlayTest extends TestCase
     {
         $this->instance->update(['game_started' => false]);
         $new = fn (string $name) => $this->postJson('/api/create-player', ['player_name' => $name, 'instance_id' => $this->instance->id]);
-        for ($i = Player::count(); $i < 299; $i++) {
+        for ($i = Player::count(); $i < 99; $i++) {
             $this->player("P$i");
         }
         $new('P5')->assertStatus(400)->assertJson(['error' => 'Player already exists.']);
         $new('Last')->assertCreated();
         $new('Extra')->assertStatus(400)->assertJson(['error' => 'Spēle ir pilna.']);
-        $this->assertSame(300, Player::count());
+        $this->assertSame(100, Player::count());
     }
 
     public function test_new_players_are_limited_per_game_and_address(): void

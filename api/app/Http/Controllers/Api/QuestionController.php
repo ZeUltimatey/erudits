@@ -134,9 +134,9 @@ class QuestionController extends Controller
 
     /** What may be added to a question: file types and the largest size in kilobytes. */
     private const MEDIA = [
-        'image' => ['types' => 'jpeg,png,jpg,webp,gif', 'max' => 8192],
-        'audio' => ['types' => 'mp3,m4a,aac,ogg,oga,wav', 'max' => 30720],
-        'video' => ['types' => 'mp4,m4v,webm,mov', 'max' => 81920],
+        'image' => ['types' => 'jpeg,png,jpg,webp,gif', 'max' => 102400],
+        'audio' => ['types' => 'mp3,m4a,aac,ogg,oga,wav', 'max' => 102400],
+        'video' => ['types' => 'mp4,m4v,webm,mov', 'max' => 102400],
     ];
 
     public function uploadMedia(Request $request, string $question_id, string $kind)

@@ -47,11 +47,13 @@ class ImageAndVersionTest extends TestCase
         $response = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->assertSame([], $response->headers->getCookies());
         $this->assertNotSame($url, $this->upload(UploadedFile::fake()->image('a.png', 20, 20))->json('image_url'));
+        $this->upload(UploadedFile::fake()->create('a.png', 102400, 'image/png'))->assertOk();
     }
 
     public function test_other_files_and_other_hosts_are_refused(): void
     {
         $this->upload(UploadedFile::fake()->create('a.php', 1, 'application/x-php'))->assertStatus(422);
+        $this->upload(UploadedFile::fake()->create('a.png', 102401, 'image/png'))->assertStatus(422);
         $other = new User;
         $other->forceFill(['email' => 'o@e.test', 'password' => 'x'])->save();
         $this->upload(UploadedFile::fake()->image('a.png'), $other)->assertForbidden();
