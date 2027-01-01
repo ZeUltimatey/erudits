@@ -27,7 +27,6 @@ export const LandingPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [existingGameCode, setExistingGameCode] = useState("");
   const [gameInstances, setGameInstances] = useState<IGameInstance[]>([]);
-  const [version, setVersion] = useState<string>();
 
   const handleJoin = (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -82,7 +81,6 @@ export const LandingPage = () => {
       setGameInstances(data.game_instances ?? []);
       setExistingGameCode(data.started_game_code);
     });
-    call("version").then(({ data }) => setVersion(data.version));
   }, []);
 
   return (
@@ -139,7 +137,6 @@ export const LandingPage = () => {
           </div>
         </section>
       )}
-      <footer>{version && version !== "unknown" ? `Erudīts ${version}` : "Erudīts"}</footer>
     </div>
   );
 };

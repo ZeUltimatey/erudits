@@ -395,7 +395,6 @@ body {
 .instance-card h3 { font-weight: 750; font-size: 1.15rem; }
 .instance-card p { flex: 1; color: var(--soft); }
 .instance-card .btn { align-self: flex-start; background: var(--orange); color: var(--on); }
-.landing > footer { padding: 1rem clamp(1rem, 4vw, 3rem); color: var(--soft); font-size: 0.9rem; }
 .landing-login .landing-join { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .landing-login .owl { width: 10rem; }
 .landing-login [role="alert"] { color: var(--bad-t); margin-top: 0; }
@@ -625,7 +624,6 @@ body {
 .landing section h2 { margin-inline: calc(-1 * clamp(1rem, 4vw, 3rem)); padding: 0.5rem clamp(1rem, 4vw, 3rem); margin-bottom: 1.5rem; background: var(--orange); color: var(--on); font-family: var(--mono); font-size: 0.95rem; }
 .landing section h2::before { color: inherit; }
 .instance-card { background: var(--panel); }
-.landing > footer { border-top: 4px solid var(--blue); font-family: var(--mono); }
 @media (max-width: 720px) {
   .landing > main { flex-direction: column; padding-top: 2rem; }
   .landing-window { width: 100%; }
