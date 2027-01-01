@@ -51,7 +51,7 @@ export const Owl = ({
 
 export const Logo = ({ className = "" }: { className?: string }) => (
   <span className={`logo ${className}`}>
-    <img src="/favicon.svg" alt="" />
+    <img src="/favicon.svg?v=2" alt="" />
     ~/erudīts
   </span>
 );
