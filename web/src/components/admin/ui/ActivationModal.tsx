@@ -1,9 +1,8 @@
+import { hostCall } from "../../../game/api";
 import { useEffect, useState } from "react";
-import { constants } from "../../../constants";
 import { IGame } from "../interface/IGame";
 import { useToast } from "../../universal/Toast";
 import { useNavigate } from "react-router-dom";
-import { localizeError } from "../../../localization";
 
 // No letters and digits that look alike on a projector.
 const randomCode = () =>
@@ -37,36 +36,17 @@ export const ActivationModal = ({
   }, []);
 
   const handleConfirm = async () => {
+    if (code.length < 3) return showToast(false, "Kodā jābūt vismaz 3 zīmēm.");
     setIsLoading(true);
-    if (code.length < 3) {
-      showToast(false, "Kods nedrīkst būt īsāks par 3 rakstzīmēm");
-      setIsLoading(false);
-      return;
-    }
-
-    const response = await fetch(`${constants.baseApiUrl}/activate`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem(
-          constants.localStorage.TOKEN
-        )}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        code: code,
-        private: privateGame,
-        game_id: game.id,
-        end_date: expiryDate.toISOString().split("T")[0],
-      }),
+    const { ok, data, error } = await hostCall("activate", "POST", {
+      code,
+      private: privateGame,
+      game_id: game.id,
+      end_date: expiryDate.toISOString().split("T")[0],
     });
-
-    const data = await response.json();
     setIsLoading(false);
-    if (response.ok) {
-      navigate(`/admin/panel/${data.id}`);
-    } else {
-      showToast(false, localizeError(data.message));
-    }
+    if (ok) navigate(`/admin/panel/${data.id}`);
+    else showToast(false, error);
   };
 
   const setCodeValue = (e: {

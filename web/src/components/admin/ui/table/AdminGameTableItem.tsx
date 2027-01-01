@@ -1,17 +1,18 @@
+import { hostCall } from "../../../../game/api";
 import { Copy, Gamepad2, Pencil, Play, Trash2 } from "lucide-react";
 import { IGame } from "../../interface/IGame";
-import { constants } from "../../../../constants";
 import { useToast } from "../../../universal/Toast";
 import { useConfirmation } from "../../../universal/ConfirmationWindowContext";
 import { useNavigate } from "react-router-dom";
-import { localizeError, localizeSuccess } from "../../../../localization";
 
 export const AdminGameTableItem = ({
   game,
   onActivationModalOpen,
+  onChanged,
 }: {
   game: IGame;
   onActivationModalOpen: (game: IGame) => void;
+  onChanged: () => void;
 }) => {
   const showToast = useToast();
   const confirm = useConfirmation();
@@ -35,58 +36,17 @@ export const AdminGameTableItem = ({
   };
 
   const deleteGame = async () => {
-    if (!!game.activeGameInstance) {
-      return;
-    }
-    if (await confirm(`Dzēst spēli ${game.title}?`)) {
-      const response = await fetch(`${constants.baseApiUrl}/games/${game.id}`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem(
-            constants.localStorage.TOKEN
-          )}`,
-        },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        showToast(true, localizeSuccess(data.message));
-        setTimeout(() => window.location.reload(), 1000);
-      } else {
-        const data = await response.json();
-        showToast(true, localizeError(data?.message) ?? "Sistēmas kļūda");
-      }
-    }
-    return;
+    if (!(await confirm(`Dzēst spēli "${game.title}"? To vairs nevarēs atgūt.`))) return;
+    const { ok, error } = await hostCall(`games/${game.id}`, "DELETE");
+    showToast(ok, ok ? "Spēle izdzēsta" : error);
+    if (ok) onChanged();
   };
 
   const duplicateGame = async () => {
-    if (!!game.activeGameInstance) {
-      return;
-    }
-    if (await confirm(`Kopēt spēli ${game.title}?`)) {
-      const response = await fetch(
-        `${constants.baseApiUrl}/duplicate-game/${game.id}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem(
-              constants.localStorage.TOKEN
-            )}`,
-          },
-        }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        showToast(true, localizeSuccess(data.message));
-        setTimeout(() => window.location.reload(), 1000);
-      } else {
-        const data = await response.json();
-        showToast(true, localizeError(data?.message) ?? "Sistēmas kļūda");
-      }
-    }
-    return;
+    if (!(await confirm(`Kopēt spēli "${game.title}"?`))) return;
+    const { ok, error } = await hostCall(`duplicate-game/${game.id}`, "POST");
+    showToast(ok, ok ? "Spēle nokopēta" : error);
+    if (ok) onChanged();
   };
 
   const active = !!game.activeGameInstance;

@@ -10,23 +10,23 @@ export const localization = {
       disqualifyAmountRequired: "Diskvalificēto skaita lauks ir obligāts.",
       pointAmountRequired: "Punktu skaita lauks ir obligāts.",
       answerTimeRequired: "Atbildes laika lauks ir obligāts.",
-      notAuthorized: "Nepietiekamas tiesības.",
-      codeInUse: "Šis kods jau tiek izmantots citā instancē.",
+      notAuthorized: "Tev nav tiesību to darīt.",
+      codeInUse: "Šo kodu jau izmanto cita spēle. Izvēlies citu.",
       notEnoughPlayers: "Nav pietiekams spēlētāju skaits.",
       noQuestionId: "Jautājuma ID ir obligāts.",
-      indexingGames: "Kļūda indeksējot spēles.",
+      indexingGames: "Neizdevās ielādēt spēles. Mēģini vēlreiz.",
       gameNotFound: "Spēle nav atrasta.",
-      duplicatingGame: "Kļūda dublējot spēli.",
-      indexingInstances: "Kļūda indeksējot spēles instances.",
+      duplicatingGame: "Neizdevās nokopēt spēli. Mēģini vēlreiz.",
+      indexingInstances: "Neizdevās ielādēt pieejamās spēles.",
       indexingInstancesWithPlayerInfo:
-        "Kļūda indeksējot spēles instances ar spēlētāju informāciju.",
-      instanceActive: "Spēles instance jau ir aktīva.",
-      activatingInstance: "Kļūda aktivizējot spēles instanci.",
-      instanceNotFound: "Spēles instance nav atrasta.",
+        "Neizdevās ielādēt pieejamās spēles.",
+      instanceActive: "Šī spēle jau ir atvērta.",
+      activatingInstance: "Neizdevās atvērt spēli. Mēģini vēlreiz.",
+      instanceNotFound: "Spēle ar šādu kodu nav atrasta. Pārbaudi kodu.",
       invalidCode: "Nederīgs kods.",
-      gameAlreadyStarted: "Spēle jau ir sākusies.",
-      playerDisqualified: "Spēlētājs diskvalificēts.",
-      joiningInstance: "Kļūda pievienojoties spēles instancei.",
+      gameAlreadyStarted: "Spēle jau ir sākusies, pievienoties vairs nevar.",
+      playerDisqualified: "Tu esi diskvalificēts no šīs spēles.",
+      joiningInstance: "Neizdevās pievienoties spēlei. Mēģini vēlreiz.",
       gettingQuestionInfo: "Kļūda iegūstot jautājuma informāciju.",
       noMoreRounds: "Nav vairs kārtu.",
       startingNextRound: "Kļūda sākot nākamo kārtu.",
@@ -37,24 +37,6 @@ export const localization = {
       executingGameControlCommand: "Kļūda izpildot spēles vadības komandu.",
       noTiebreakRound: "Nav papildkārtas.",
       startingTiebreak: "Kļūda sākot papildkārtu.",
-    },
-    success: {
-      gameCreated: "Spēle veiksmīgi izveidota.",
-      roundCreated: "Kārta veiksmīgi izveidota.",
-      gameSaved: "Spēle veiksmīgi saglabāta.",
-      userCreated: "Lietotājs veiksmīgi piereģistrēts.",
-      userLoggedIn: "Ienākšana veiksmīga.",
-      roundSaved: "Kārta veiksmīgi saglabāta.",
-      gameActivated: "Spēles instance veiksmīgi izveidota.",
-      gameDeleted: "Spēle veiksmīgi izdzēsta.",
-      gameDuplicated: "Spēle veiksmīgi dublēta.",
-      instanceFound: "Spēles instance atrasta.",
-      nextRoundStarted: "Nākamā kārta sākta.",
-      prevRoundStarted: "Iepriekšējā kārta sākta.",
-      nextQuestionStarted: "Nākamais jautājums sākts.",
-      prevQuestionStarted: "Iepriekšējais jautājums sākts.",
-      tiebreakStarted: "Papildkārta sākta.",
-      imageUploaded: "Attēls veiksmīgi augšupielādēts.",
     },
   },
   en: {
@@ -96,53 +78,5 @@ export const localization = {
       noTiebreakRound: "No tiebreak round.",
       startingTiebreak: "Error in starting tiebreak",
     },
-    success: {
-      gameCreated: "Game successfully created.",
-      roundCreated: "Round successfully created.",
-      gameSaved: "Game successfully saved.",
-      userCreated: "User successfully registered.",
-      userLoggedIn: "Login successful.",
-      roundSaved: "Round successfully saved.",
-      gameActivated: "Game instance successfully created.",
-      gameDeleted: "Game successfully deleted.",
-      gameDuplicated: "Game successfully duplicated.",
-      instanceFound: "Game instance found.",
-      nextRoundStarted: "Next round started.",
-      prevRoundStarted: "Previous round started.",
-      nextQuestionStarted: "Next question started.",
-      prevQuestionStarted: "Previous question started.",
-      tiebreakStarted: "Tiebreak started.",
-      imageUploaded: "Image uploaded successfully.",
-    },
   },
-};
-
-export const localizeError = (message: any) => {
-  const enErrors = localization.en.errors;
-  const lvErrors = localization.lv.errors;
-
-  const errorKey = (Object.keys(enErrors) as (keyof typeof enErrors)[]).find(
-    (key) => enErrors[key] === message
-  );
-
-  if (errorKey && lvErrors[errorKey]) {
-    return lvErrors[errorKey];
-  }
-
-  return message;
-};
-
-export const localizeSuccess = (message: any) => {
-  const enSuccess = localization.en.success;
-  const lvSuccess = localization.lv.success;
-
-  const successKey = (
-    Object.keys(enSuccess) as (keyof typeof enSuccess)[]
-  ).find((key) => enSuccess[key] === message);
-
-  if (successKey && lvSuccess[successKey]) {
-    return lvSuccess[successKey];
-  }
-
-  return message;
 };

@@ -1,21 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { constants } from "../constants";
+import { hostCall } from "./api";
 import { useLiveGame } from "./connection";
 import { GameState, HostState } from "./types";
-
-export const hostFetch = (path: string, method = "GET", body?: unknown) =>
-  fetch(`${constants.baseApiUrl}/${path}`, {
-    method,
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${localStorage.getItem(
-        constants.localStorage.TOKEN
-      )}`,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
 
 /** The host's view of a game, for the control room and the main screen. */
 export const useHost = (instanceId: string) => {
@@ -40,24 +27,18 @@ export const useHost = (instanceId: string) => {
       return;
     }
     fetching.current = true;
-    try {
-      const response = await hostFetch(`host-state/${instanceId}`);
-      if (response.status === 401) return navigate("/admin/login");
-      if (response.status === 403 || response.status === 404)
-        return navigate("/admin/games");
-      if (response.ok) accept(await response.json());
-      setOnline(true);
-    } catch {
-      setOnline(false);
-    } finally {
-      setTimeout(() => {
-        fetching.current = false;
-        if (again.current) {
-          again.current = false;
-          refresh();
-        }
-      }, 700);
-    }
+    const { ok, status, data } = await hostCall<HostState>(`host-state/${instanceId}`);
+    if (status === 401) return navigate("/admin/login");
+    if (status === 403 || status === 404) return navigate("/admin/games");
+    if (ok) accept(data);
+    setOnline(ok);
+    setTimeout(() => {
+      fetching.current = false;
+      if (again.current) {
+        again.current = false;
+        refresh();
+      }
+    }, 700);
   }, [instanceId]);
 
   useLiveGame(
@@ -79,20 +60,17 @@ export const useHost = (instanceId: string) => {
 
   const act = useCallback(
     async (action: string, data: Record<string, unknown> = {}) => {
-      const response = await hostFetch("game-flow", "POST", {
+      const { ok, status, data: result, error } = await hostCall("game-flow", "POST", {
         instance_id: instanceId,
         action,
         ...data,
       });
-      const result = await response.json().catch(() => ({}));
-      if (response.ok) {
+      if (ok) {
         accept(result);
         return null;
       }
       refresh();
-      return response.status === 409
-        ? null
-        : (result.message as string) || "Neizdevās. Mēģini vēlreiz.";
+      return status === 409 ? null : error; // 409: the game had already moved on.
     },
     [instanceId]
   );

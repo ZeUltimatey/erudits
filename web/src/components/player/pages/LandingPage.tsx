@@ -1,13 +1,11 @@
+import { call, readStored } from "../../../game/api";
 import { useNavigate } from "react-router-dom";
 import InstanceCard from "../../ui/InstanceCard";
 import { useEffect, useState } from "react";
 import { useToast } from "../../universal/Toast";
-import { constants } from "../../../constants";
 import { RotateCcw, Settings2 } from "lucide-react";
 import { Backdrop, Logo, Owl } from "../../../game/Art";
 import { PlayerLocalStorage } from "../enum/PlayerLocalStorage";
-import { IGameSessionStorage } from "../interface/IGameSessionStorage";
-import { localizeError } from "../../../localization";
 import { playerHeaders } from "../../../playerAuth";
 
 interface IGameInstance {
@@ -31,74 +29,32 @@ export const LandingPage = () => {
   const [gameInstances, setGameInstances] = useState<IGameInstance[]>([]);
   const [version, setVersion] = useState<string>();
 
-  const handleJoin = async (e: { preventDefault: () => void }) => {
+  const handleJoin = (e: { preventDefault: () => void }) => {
     e.preventDefault();
-    setIsLoading(true);
-    if (code.length < 3 && !existingGameCode) {
-      showToast(false, "Kods nedrīkst būt īsāks par 3 rakstzīmēm");
-      setIsLoading(false);
-      return;
-    }
-
-    await postJoin(code);
-
-    setIsLoading(false);
-  };
-
-  const handleJoinExisting = async (e: { preventDefault: () => void }) => {
-    e.preventDefault();
-    setIsLoading(true);
-
-    await postJoin(existingGameCode);
-
-    setIsLoading(false);
+    if (code.length < 3) return showToast(false, "Kodā ir vismaz 3 zīmes.");
+    postJoin(code);
   };
 
   const postJoin = async (gameCode: string) => {
-    const currentPlayer = JSON.parse(
-      localStorage.getItem(PlayerLocalStorage.currentPlayer) ?? "{}"
-    );
-
-    const currentGame = JSON.parse(
-      localStorage.getItem(PlayerLocalStorage.currentGame) ?? "{}"
-    );
-
-    const response = await fetch(`${constants.baseApiUrl}/join`, {
+    if (isLoading) return;
+    setIsLoading(true);
+    const { ok, data, error } = await call("join", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...playerHeaders(),
-      },
-      body: JSON.stringify({
-        code: gameCode,
-        player_id: currentPlayer?.id,
-      }),
+      headers: playerHeaders(),
+      body: { code: gameCode, player_id: readStored(PlayerLocalStorage.currentPlayer).id },
     });
-
-    const data = await response.json();
-    if (response.ok) {
-      if (data.id !== currentGame.id) {
-        localStorage.removeItem(PlayerLocalStorage.answers);
-        localStorage.removeItem(PlayerLocalStorage.currentGame);
-        localStorage.removeItem(PlayerLocalStorage.currentPlayer);
-      }
-
-      localStorage.setItem(
-        PlayerLocalStorage.currentGame,
-        JSON.stringify({
-          id: data.id,
-          end_date: data.end_date,
-          title: data.title,
-        })
-      );
-
-      navigate("/play");
-      setIsLoading(false);
-      return;
-    }
-
     setIsLoading(false);
-    showToast(false, localizeError(data?.error) ?? "Kļūda meklējot spēli");
+    if (!ok) return showToast(false, error);
+
+    if (data.id !== readStored(PlayerLocalStorage.currentGame).id) {
+      localStorage.removeItem(PlayerLocalStorage.answers);
+      localStorage.removeItem(PlayerLocalStorage.currentPlayer);
+    }
+    localStorage.setItem(
+      PlayerLocalStorage.currentGame,
+      JSON.stringify({ id: data.id, end_date: data.end_date, title: data.title })
+    );
+    navigate("/play");
   };
 
   const setCodeValue = (e: {
@@ -115,45 +71,19 @@ export const LandingPage = () => {
   };
 
   useEffect(() => {
-    getInstancesAndPlayerStatus();
-    getVersion();
-  }, []);
-
-  const getInstancesAndPlayerStatus = async () => {
-    const currentInstance = JSON.parse(
-      localStorage.getItem(PlayerLocalStorage.currentGame) ?? "{}"
-    ) as IGameSessionStorage;
-
-    const currentPlayer = JSON.parse(
-      localStorage.getItem(PlayerLocalStorage.currentPlayer) ?? "{}"
-    );
-
-    const response = await fetch(`${constants.baseApiUrl}/instance-index`, {
+    call("instance-index", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+      body: {
+        instance_id: readStored(PlayerLocalStorage.currentGame).id,
+        player_id: readStored(PlayerLocalStorage.currentPlayer).id,
       },
-      body: JSON.stringify({
-        instance_id: currentInstance?.id,
-        player_id: currentPlayer?.id,
-      }),
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      setGameInstances(data.game_instances);
+    }).then(({ ok, data, error }) => {
+      if (!ok) return showToast(false, error);
+      setGameInstances(data.game_instances ?? []);
       setExistingGameCode(data.started_game_code);
-      return;
-    }
-    showToast(false, "Kļūda atlasot pieejamās spēles");
-  };
-
-  const getVersion = async () => {
-    const response = await fetch(`${constants.baseApiUrl}/version`);
-
-    const data = await response.json();
-    setVersion(data.version);
-  };
+    });
+    call("version").then(({ data }) => setVersion(data.version));
+  }, []);
 
   return (
     <div className="landing">
@@ -185,7 +115,7 @@ export const LandingPage = () => {
             </div>
           </form>
           {!!existingGameCode && (
-            <button className="landing-resume" onClick={handleJoinExisting}>
+            <button className="landing-resume" onClick={() => postJoin(existingGameCode)}>
               <RotateCcw /> Tev ir iesākta spēle. <b>Turpināt</b>
             </button>
           )}

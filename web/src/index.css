@@ -134,8 +134,8 @@ body {
 .lightbox img { max-width: 100%; max-height: calc(100dvh - 2rem); object-fit: contain; }
 .lightbox button { position: absolute; top: 1rem; right: 1rem; padding: 0.7rem; border-radius: 50%; background: var(--ink-3); }
 
-.toasts { position: fixed; z-index: 80; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 0.5rem; width: min(26rem, calc(100vw - 2rem)); }
-.toasts button { display: flex; align-items: center; gap: 0.7rem; padding: 0.85rem 1rem; border-radius: 0.9rem; background: var(--cream); color: var(--ink); font-weight: 650; text-align: left; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); animation: rise 0.25s; }
+.toasts { position: fixed; z-index: 80; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 0.5rem; width: min(26rem, calc(100vw - 2rem)); }
+.toasts button { display: flex; align-items: center; gap: 0.7rem; padding: 1.1rem 1.3rem; border-radius: 1.1rem; font-size: 1.1rem; background: var(--cream); color: var(--ink); font-weight: 650; text-align: left; box-shadow: 0 12px 50px rgb(0 0 0 / 0.55); animation: rise 0.25s; }
 .toasts svg { flex: none; width: 1.5rem; height: 1.5rem; padding: 0.25rem; border-radius: 50%; background: var(--coral); }
 .toasts [data-ok="true"] svg { background: var(--green); }
 
@@ -213,6 +213,16 @@ body {
 .st-text strong { font-family: var(--display); font-size: 2.3em; line-height: 1.15; color: var(--green); overflow-wrap: anywhere; }
 .st-text em { font-style: normal; color: var(--soft); }
 .st-question:not(.has-media) .st-text { margin-bottom: 3em; }
+
+/* The start of a round looks like nothing else: bright, with a big countdown. */
+.stage.phase-round_intro { background: var(--coral); color: var(--ink); }
+.phase-round_intro .backdrop { opacity: 0.16; }
+.phase-round_intro .st-intro p, .phase-round_intro .st-join { color: var(--ink); }
+.phase-round_intro .st-intro li { background: var(--ink); color: var(--cream); }
+.st-count { display: grid; place-items: center; flex: none; width: 2.1em; height: 2.1em; border-radius: 50%; background: var(--ink); color: var(--gold); font-family: var(--display); font-weight: 800; font-size: 9em; line-height: 1; animation: pop 0.45s; }
+@keyframes pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.08); } }
+.player.phase-round_intro, .player.phase-round_intro > header { background: var(--coral); color: var(--ink); }
+.player.phase-round_intro .pl-message p, .player.phase-round_intro .pl-me button { color: var(--ink); }
 
 .st-test { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1em; text-align: center; font-size: 1.2em; }
 .st-test > svg { width: 5em; height: 5em; color: var(--gold); }
@@ -382,7 +392,7 @@ body {
 .game-card-actions .btn { margin-left: 0.5rem; }
 .games-empty { text-align: center; padding: 3rem 1rem; color: var(--soft); }
 .games-empty .owl { width: 10rem; margin: 0 auto 1rem; }
-.cr-loading { display: grid; place-items: center; min-height: 100dvh; color: var(--soft); font-weight: 700; }
+.cr-loading { display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1rem; text-align: center; min-height: 100dvh; color: var(--soft); font-weight: 700; }
 
 /* ---------- host: control room ---------- */
 .cr { display: grid; min-height: 100dvh; grid-template-rows: auto; align-content: start; }

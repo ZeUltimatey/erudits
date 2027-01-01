@@ -96,7 +96,13 @@ export const Stage = ({
     if (phase === "round_intro" && round) {
       return (
         <div className="st-intro" key={round.id}>
-          <Owl mood="think" />
+          {state.next_at !== null && !state.paused_at ? (
+            <div className="st-count" key={Math.ceil((state.next_at - now) / 1000)}>
+              {Math.max(1, Math.ceil((state.next_at - now) / 1000))}
+            </div>
+          ) : (
+            <Owl mood="think" />
+          )}
           <div>
             <p>
               {round.number}. kārta no {round.total}
@@ -253,7 +259,7 @@ export const Stage = ({
             <Pause fill="currentColor" /> Pauze
           </div>
         )}
-        {state.next_at !== null && ["reveal", "standings", "round_intro", "tiebreak_reveal"].includes(phase) && (
+        {state.next_at !== null && ["reveal", "standings", "tiebreak_reveal"].includes(phase) && (
           <div className="st-next">
             <Clock /> {Math.max(0, Math.ceil((state.next_at - now) / 1000))}
           </div>

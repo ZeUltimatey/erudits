@@ -3,8 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Film, Image as ImageIcon, Music, Plus, Settings2, Trash2 } from "lucide-react";
 import { v4 as uuid } from "uuid";
 import { Logo } from "../../../game/Art";
-import { hostFetch } from "../../../game/useHost";
-import { localizeError } from "../../../localization";
+import { hostCall } from "../../../game/api";
 import { useConfirmation } from "../../universal/ConfirmationWindowContext";
 import { useToast } from "../../universal/Toast";
 import { IGame } from "../interface/IGame";
@@ -29,23 +28,24 @@ export const GameEditor = () => {
   const [rounds, setRounds] = useState<Draft<IRound>[]>([]);
   const [questions, setQuestions] = useState<DraftQuestion[]>([]);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
   const showToast = useToast();
   const confirm = useConfirmation();
 
   useEffect(() => {
     setGame(undefined);
-    hostFetch(`full-game/${gameId}`)
-      .then(async (response) => {
-        if (response.status === 401) return navigate("/admin/login");
-        if (!response.ok) return navigate("/admin/games");
-        const data = await response.json();
-        setRounds(data.rounds ?? []);
-        setQuestions(data.questions ?? []);
-        setGame(data.game);
-      })
-      .catch(() => showToast(false, "Nav savienojuma ar serveri."));
-  }, [gameId]);
+    setFailed("");
+    hostCall(`full-game/${gameId}`).then(({ ok, status, data, error }) => {
+      if (status === 401) return navigate("/admin/login");
+      if (status === 403 || status === 404) return navigate("/admin/games");
+      if (!ok) return setFailed(error);
+      setRounds(data.rounds ?? []);
+      setQuestions(data.questions ?? []);
+      setGame(data.game);
+    });
+  }, [gameId, attempt]);
 
   const unsaved =
     !!game?.changed || [...rounds, ...questions].some((item) => item.changed);
@@ -56,6 +56,13 @@ export const GameEditor = () => {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
+  if (failed)
+    return (
+      <div className="cr-loading">
+        <p>{failed}</p>
+        <button className="btn btn-primary" onClick={() => setAttempt(attempt + 1)}>Mēģināt vēlreiz</button>
+      </div>
+    );
   if (!game) return <div className="cr-loading">Ielādē spēli…</div>;
 
   const base = `/admin/games/${gameId}`;
@@ -70,11 +77,9 @@ export const GameEditor = () => {
 
   /** Sends one item. Tells the host what went wrong and returns null if it failed. */
   const send = async (path: string, method: string, body?: unknown) => {
-    const response = await hostFetch(path, method, body);
-    if (response.ok) return response.json().catch(() => ({}));
-    const data = await response.json().catch(() => ({}));
-    const text = data.message ?? Object.values(data).flat()[0];
-    showToast(false, localizeError(text) || "Neizdevās saglabāt.");
+    const { ok, data, error } = await hostCall(path, method, body);
+    if (ok) return data;
+    showToast(false, error);
     return null;
   };
 
@@ -174,8 +179,8 @@ export const GameEditor = () => {
     const what = path === "rounds" ? "kārtu un visus tās jautājumus" : "jautājumu";
     if (!(await confirm(`Dzēst ${what}: "${item.title || "bez teksta"}"?`))) return;
     if (!item.isNew) {
-      const response = await hostFetch(`${path}/${item.id}`, "DELETE").catch(() => null);
-      if (!response?.ok) return showToast(false, "Neizdevās izdzēst.");
+      const { ok, error } = await hostCall(`${path}/${item.id}`, "DELETE");
+      if (!ok) return showToast(false, error);
     }
     if (path === "rounds") {
       setRounds(rounds.filter((r) => r.id !== item.id));

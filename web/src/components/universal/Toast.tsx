@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState } from "react";
+import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 
@@ -19,13 +19,21 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const showToast: ToastContextType = (success, text) => {
-    const id = uuidv4(); // unique ID for each toast
-    setToasts((prevToasts) => [...prevToasts, { success, text, id }]);
-
-    setTimeout(() => {
-      setToasts((prevToasts) => prevToasts.filter((toast) => toast.id !== id));
-    }, 5000);
+    const id = uuidv4();
+    // The same message again replaces the old one instead of piling up.
+    setToasts((old) => [...old.filter((toast) => toast.text !== text), { success, text, id }].slice(-3));
+    setTimeout(() => removeToast(id), success ? 2200 : 4500);
   };
+
+  // Anything nobody caught: say so instead of failing silently.
+  useEffect(() => {
+    const onRejection = (event: PromiseRejectionEvent) => {
+      console.error(event.reason);
+      showToast(false, "Radās neparedzēta kļūda. Mēģini vēlreiz vai ielādē lapu no jauna.");
+    };
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => window.removeEventListener("unhandledrejection", onRejection);
+  }, []);
 
   const removeToast = (id: string) => {
     setToasts((prevToasts) => prevToasts.filter((toast) => toast.id !== id));

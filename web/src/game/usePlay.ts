@@ -1,17 +1,10 @@
 import { useCallback, useRef, useState } from "react";
+import { call, readStored } from "./api";
 import { constants } from "../constants";
 import { playerHeaders } from "../playerAuth";
 import { PlayerLocalStorage } from "../components/player/enum/PlayerLocalStorage";
 import { useLiveGame } from "./connection";
 import { GameState, Me } from "./types";
-
-const read = (key: string) => {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
-  } catch {
-    return {};
-  }
-};
 
 const post = (path: string, body: unknown) =>
   fetch(`${constants.baseApiUrl}/${path}`, {
@@ -29,10 +22,10 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** One player's view of the game they joined. */
 export const usePlay = () => {
   const [game] = useState<{ id?: string; title?: string }>(() =>
-    read(PlayerLocalStorage.currentGame)
+    readStored(PlayerLocalStorage.currentGame)
   );
   const [playerId, setPlayerId] = useState<string | undefined>(
-    () => read(PlayerLocalStorage.currentPlayer).id
+    () => readStored(PlayerLocalStorage.currentPlayer).id
   );
   const [state, setState] = useState<GameState>();
   const [me, setMe] = useState<Me>();
@@ -105,15 +98,14 @@ export const usePlay = () => {
   );
 
   const join = async (name: string) => {
-    const response = await post("create-player", {
-      player_name: name,
-      instance_id: game.id,
+    const { ok, data, error } = await call("create-player", {
+      method: "POST",
+      body: { player_name: name, instance_id: game.id },
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
+    if (!ok) {
       return data.error === "Player already exists."
         ? "Šāds vārds jau ir aizņemts. Izvēlies citu."
-        : data.error ?? "Neizdevās pievienoties. Mēģini vēlreiz.";
+        : error;
     }
     localStorage.setItem(
       PlayerLocalStorage.currentPlayer,

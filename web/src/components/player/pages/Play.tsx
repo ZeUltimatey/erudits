@@ -406,7 +406,7 @@ export const Play = () => {
   };
 
   return (
-    <div className="player">
+    <div className={`player phase-${playerId ? state?.phase : "join"}`}>
       <Backdrop />
       <header>
         <Logo />

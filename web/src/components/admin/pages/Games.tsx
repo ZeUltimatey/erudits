@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { constants } from "../../../constants";
 import { v4 as uuid } from "uuid";
-import { hostFetch } from "../../../game/useHost";
+import { hostCall } from "../../../game/api";
 import { useToast } from "../../universal/Toast";
 import { AdminGameTableItem } from "../ui/table/AdminGameTableItem";
 import { LogOut, Plus } from "lucide-react";
@@ -13,6 +13,7 @@ import { ActivationModal } from "../ui/ActivationModal";
 export const AdminGames = () => {
   const [games, setGames] = useState<IGame[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [failed, setFailed] = useState("");
   const [search, setSearch] = useState("");
   const [selectedGame, setSelectedGame] = useState<IGame | null>(null);
   const [authorized, setAuthorized] = useState(false);
@@ -25,59 +26,42 @@ export const AdminGames = () => {
 
   const logout = async () => {
     setIsLoading(true);
-    const response = await fetch(`${constants.baseApiUrl}/auth/logout`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem(
-          constants.localStorage.TOKEN
-        )}`,
-      },
-    });
-
-    if (response.ok) {
-      localStorage.removeItem(constants.localStorage.TOKEN);
-      navigate("/");
-    }
+    const { ok, status, error } = await hostCall("auth/logout", "POST");
     setIsLoading(false);
+    if (!ok && status !== 401) return showToast(false, error);
+    localStorage.removeItem(constants.localStorage.TOKEN);
+    navigate("/");
   };
 
   const createGame = async () => {
     setIsLoading(true);
-    try {
-      const response = await hostFetch("games", "POST", {
-        id: uuid(),
-        title: `Spēle nr. ${(games?.length ?? 0) + 1}`,
-        description: "",
-        user_id: "me", // The server puts in the signed-in user.
-      });
-      if (!response.ok) throw new Error();
-      navigate(`/admin/games/${(await response.json()).game.id}`);
-    } catch {
-      showToast(false, "Neizdevās izveidot spēli. Mēģini vēlreiz.");
-      setIsLoading(false);
-    }
+    const { ok, data, error } = await hostCall("games", "POST", {
+      id: uuid(),
+      title: `Spēle nr. ${(games?.length ?? 0) + 1}`,
+      description: "",
+      user_id: "me", // The server puts in the signed-in user.
+    });
+    setIsLoading(false);
+    if (ok) navigate(`/admin/games/${data.game.id}`);
+    else showToast(false, error);
   };
 
   const fetchGames = async () => {
-    const response = await fetch(`${constants.baseApiUrl}/games`, {
-      method: "get",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem(
-          constants.localStorage.TOKEN
-        )}`,
-      },
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      setAuthorized(true);
-      setGames(data.games);
-      return;
-    }
-
-    navigate("/admin/login");
+    setFailed("");
+    const { ok, status, data, error } = await hostCall("games");
+    if (status === 401) return navigate("/admin/login");
+    if (!ok) return setFailed(error);
+    setAuthorized(true);
+    setGames(data.games);
   };
 
+  if (failed)
+    return (
+      <div className="cr-loading">
+        <p>{failed}</p>
+        <button className="btn btn-primary" onClick={fetchGames}>Mēģināt vēlreiz</button>
+      </div>
+    );
   if (!authorized) return <div className="cr-loading">Ielādē spēles…</div>;
 
   const shown = (games ?? []).filter((game) =>
@@ -118,6 +102,7 @@ export const AdminGames = () => {
               key={game.id}
               game={game}
               onActivationModalOpen={setSelectedGame}
+              onChanged={fetchGames}
             />
           ))}
         </ul>

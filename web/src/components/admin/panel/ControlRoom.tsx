@@ -8,7 +8,8 @@ import { Logo } from "../../../game/Art";
 import { useServerNow } from "../../../game/clock";
 import { Stage } from "../../../game/Stage";
 import { FlowSettings, GameState, HostPlayer } from "../../../game/types";
-import { hostFetch, useAutopilot, useHost } from "../../../game/useHost";
+import { hostCall } from "../../../game/api";
+import { useAutopilot, useHost } from "../../../game/useHost";
 import { useConfirmation } from "../../universal/ConfirmationWindowContext";
 import { useToast } from "../../universal/Toast";
 import { IQuestion } from "../interface/IQuestion";
@@ -152,23 +153,25 @@ export const ControlRoom = () => {
   const now = useServerNow(host?.state, 250)();
 
   useEffect(() => {
-    hostFetch(`instance-game/${instanceId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => data && setOutline({ rounds: data.game.rounds, questions: data.game.questions }))
-      .catch(() => {});
+    let stop = false;
+    const load = async () => {
+      const { ok, data } = await hostCall(`instance-game/${instanceId}`);
+      if (stop) return;
+      if (ok) setOutline({ rounds: data.game.rounds, questions: data.game.questions });
+      else setTimeout(load, 5000);
+    };
+    load();
+    return () => {
+      stop = true;
+    };
   }, [instanceId]);
 
   const run = async (action: string, data: Record<string, unknown> = {}) => {
     if (busy.current) return;
     busy.current = true;
-    try {
-      const error = await act(action, data);
-      if (error) showToast(false, error);
-    } catch {
-      showToast(false, "Nav savienojuma ar serveri.");
-    } finally {
-      busy.current = false;
-    }
+    const error = await act(action, data);
+    busy.current = false;
+    if (error) showToast(false, error);
   };
 
   const state = host?.state;
@@ -201,7 +204,7 @@ export const ControlRoom = () => {
     [host?.players]
   );
 
-  if (!host || !state) return <div className="cr-loading">Ielādē spēli…</div>;
+  if (!host || !state) return <div className="cr-loading">{online ? "Ielādē spēli…" : "Nav savienojuma ar serveri. Mēģinām vēlreiz…"}</div>;
 
   const secret = outline?.questions.find((q) => q.id === state.question?.id)?.answers.filter((a) => a.is_correct).map((a) => a.text).join(" / ");
   const chosen = players.filter((p) => selected.includes(p.id));
@@ -212,21 +215,24 @@ export const ControlRoom = () => {
     if (await confirm(`Pāriet uz ${text}?`)) run("goto", data as Record<string, unknown>);
   };
   const points = async (player: HostPlayer, amount: number) => {
-    await hostFetch("adjust-points", "POST", { player_id: player.id, amount }).catch(() => {});
+    const { ok, error } = await hostCall("adjust-points", "POST", { player_id: player.id, amount });
+    if (!ok) showToast(false, error);
     refresh();
   };
   const withChosen = async (path: string, question?: string) => {
     if (question && !(await confirm(question))) return;
     const ids = chosen.map((p) => p.id).join(",");
-    const response = path === "delete"
-      ? await hostFetch(`players/${ids}`, "DELETE")
-      : await hostFetch(path, "POST", { player_ids: ids });
-    if (!response.ok) showToast(false, "Neizdevās. Mēģini vēlreiz.");
+    const { ok, error } = path === "delete"
+      ? await hostCall(`players/${ids}`, "DELETE")
+      : await hostCall(path, "POST", { player_ids: ids });
+    if (!ok) return showToast(false, error);
     setSelected([]);
     refresh();
   };
   const copyCode = () =>
-    navigator.clipboard?.writeText(`${window.location.origin}/?kods=${state.code}`).then(() => showToast(true, "Saite nokopēta"));
+    navigator.clipboard?.writeText(`${window.location.origin}/?kods=${state.code}`)
+      .then(() => showToast(true, "Saite nokopēta"))
+      .catch(() => showToast(false, "Neizdevās nokopēt saiti."));
   const end = async () => {
     if (await confirm("Beigt spēli visiem? Atsākt to vairs nevarēs.")) run("end");
   };
