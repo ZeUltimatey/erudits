@@ -16,3 +16,8 @@ Live quizzes: questions on the big screen, answers on phones.
 The browser tests need Docker and PHP. They start their own database, API and
 live-update server on free ports and remove them afterwards, so they never touch
 the real site. The first time, run `npx playwright install chromium`.
+
+### Authors
+
+- [ZeUltimatey](https://github.com/ZeUltimatey)
+- [Roberts Rozenvalds](https://github.com/r-rozenvalds)
