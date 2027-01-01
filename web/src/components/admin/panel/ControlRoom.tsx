@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Ban, Bell, BellOff, Check, ChevronRight, Copy, FileText, Film, Image as ImageIcon, Minus, Monitor,
-  Music, Pause, Play, Plus, Scale, Settings2, SkipBack, Timer as TimerIcon, Trash2, Undo2, Users, X, Zap,
+  Music, Pause, PanelsTopLeft, Presentation, Play, Plus, Scale, Settings2, SkipBack, Timer as TimerIcon, Trash2, Undo2, Users, X, Zap,
 } from "lucide-react";
 import { Logo } from "../../../game/Art";
 import { useServerNow } from "../../../game/clock";
@@ -143,6 +143,8 @@ export const ControlRoom = () => {
   const [selected, setSelected] = useState<string[]>([]);
   const [showSettings, setShowSettings] = useState(false);
   const [tab, setTab] = useState<"players" | "outline">("players");
+  // The audience view fills this page, as on a projector. On a small screen the host sees the controls.
+  const [present, setPresent] = useState(() => window.innerWidth >= 1080);
   const busy = useRef(false);
   const navigate = useNavigate();
   const showToast = useToast();
@@ -173,6 +175,8 @@ export const ControlRoom = () => {
   const answering = state?.phase === "question" || state?.phase === "tiebreak";
   const next = () => {
     if (!state || state.phase === "finished") return;
+    if (state.phase === "lobby" && present && !document.fullscreenElement)
+      document.documentElement.requestFullscreen?.().catch(() => {});
     run(state.phase === "lobby" ? "start" : "next", { version: state.version });
   };
   const previous = () => state?.started && run("previous", { version: state.version });
@@ -227,6 +231,72 @@ export const ControlRoom = () => {
     if (await confirm("Beigt spēli visiem? Atsākt to vairs nevarēs.")) run("end");
   };
 
+  const transport = (
+        <div className="cr-transport">
+          <button type="button" className="btn" onClick={previous} disabled={!state.started || state.phase === "lobby"} title="Iepriekšējais (←)">
+            <SkipBack /> <span>Atpakaļ</span>
+          </button>
+          <button type="button" className="btn" onClick={togglePause} disabled={!state.started || state.phase === "finished"} title="Pauze (P)">
+            {state.paused_at ? <Play /> : <Pause />} <span>{state.paused_at ? "Turpināt" : "Pauze"}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary cr-next"
+            onClick={next}
+            disabled={state.phase === "finished" || state.ended || (state.phase === "lobby" && players.length < 2)}
+            title="Tālāk (→ vai atstarpe)"
+          >
+            {nextLabel(state, outline)}
+            {seconds !== null && !answering && <em>{seconds}</em>}
+            <ChevronRight />
+          </button>
+        </div>
+  );
+  const tools = (
+    <>
+          {answering && !state.buzzers.on && (
+            <button type="button" className="chip" onClick={() => run("add-time", { seconds: 15 })}><TimerIcon /> +15 s</button>
+          )}
+          {state.started && ["question", "reveal", "tiebreak"].includes(state.phase) && !state.round?.is_test && (
+            <button type="button" className="chip" aria-pressed={state.buzzers.on} onClick={() => run(state.buzzers.on ? "buzzers-off" : "buzzers-on")}>
+              {state.buzzers.on ? <BellOff /> : <Bell />} {state.buzzers.on ? "Izslēgt zummerus" : "Zummeri"}
+            </button>
+          )}
+    </>
+  );
+  const judge = (
+            <div>
+              <button type="button" className="btn btn-right" disabled={!state.buzzers.player} onClick={() => run("buzz-right")}><Check /> Pareizi{state.round ? ` +${state.round.points}` : ""}</button>
+              <button type="button" className="btn btn-wrong" disabled={!state.buzzers.player} onClick={() => run("buzz-wrong")}><X /> Nepareizi</button>
+              <button type="button" className="btn" onClick={() => run("buzzers-clear")}><Undo2 /> Notīrīt</button>
+            </div>
+  );
+  const showPanel = () => {
+    setPresent(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+
+  if (present)
+    return (
+      <div className="present">
+        {!online && <p className="pl-banner">Nav savienojuma. Mēģinām vēlreiz…</p>}
+        <div className="present-stage">
+          <Stage host={host} />
+        </div>
+        <footer className="present-bar">
+          <button type="button" className="btn btn-quiet" onClick={showPanel}>
+            <PanelsTopLeft /> Vadības panelis
+          </button>
+          {state.buzzers.player ? judge : tools}
+          {state.ended ? (
+            <button type="button" className="btn btn-primary" onClick={() => navigate("/admin/games")}>Aizvērt spēli</button>
+          ) : (
+            transport
+          )}
+        </footer>
+      </div>
+    );
+
   return (
     <div className="cr">
       <header className="cr-top">
@@ -236,8 +306,11 @@ export const ControlRoom = () => {
         <button type="button" className="cr-code" onClick={copyCode} title="Kopēt saiti spēlētājiem">
           <small>Kods</small> {state.code} <Copy />
         </button>
-        <button type="button" className="btn btn-gold" onClick={() => window.open(`/admin/screen/${instanceId}`, `screen-${instanceId}`, "popup,width=1280,height=720")}>
-          <Monitor /> <span>Lielais ekrāns</span>
+        <button type="button" className="btn btn-primary" onClick={() => setPresent(true)}>
+          <Presentation /> <span>Rādīt šeit</span>
+        </button>
+        <button type="button" className="btn btn-gold" title="Atver otrā logā televizoram vai projektoram" onClick={() => window.open(`/admin/screen/${instanceId}`, `screen-${instanceId}`, "popup,width=1280,height=720")}>
+          <Monitor /> <span>Otrs logs</span>
         </button>
         {state.ended ? (
           <button type="button" className="btn" onClick={() => navigate("/admin/games")}>Aizvērt</button>
@@ -263,27 +336,9 @@ export const ControlRoom = () => {
           <Stage host={host} preview />
         </div>
 
-        <div className="cr-transport">
-          <button type="button" className="btn" onClick={previous} disabled={!state.started || state.phase === "lobby"} title="Iepriekšējais (←)">
-            <SkipBack /> <span>Atpakaļ</span>
-          </button>
-          <button type="button" className="btn" onClick={togglePause} disabled={!state.started || state.phase === "finished"} title="Pauze (P)">
-            {state.paused_at ? <Play /> : <Pause />} <span>{state.paused_at ? "Turpināt" : "Pauze"}</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary cr-next"
-            onClick={next}
-            disabled={state.phase === "finished" || state.ended || (state.phase === "lobby" && players.length < 2)}
-            title="Tālāk (→ vai atstarpe)"
-          >
-            {nextLabel(state, outline)}
-            {seconds !== null && !answering && <em>{seconds}</em>}
-            <ChevronRight />
-          </button>
-        </div>
+        {transport}
         {state.phase === "lobby" && players.length < 2 && (
-          <p className="cr-hint">Spēli var sākt, kad pievienojušies vismaz divi spēlētāji. Atver lielo ekrānu, lai visi redz kodu.</p>
+          <p className="cr-hint">Spēli var sākt, kad pievienojušies vismaz divi spēlētāji. Spied "Rādīt šeit", lai visi redz kodu.</p>
         )}
 
         <div className="cr-tools">
@@ -293,14 +348,7 @@ export const ControlRoom = () => {
           <button type="button" className="chip" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>
             <Settings2 /> Kad turpināt
           </button>
-          {answering && !state.buzzers.on && (
-            <button type="button" className="chip" onClick={() => run("add-time", { seconds: 15 })}><TimerIcon /> +15 s</button>
-          )}
-          {state.started && ["question", "reveal", "tiebreak"].includes(state.phase) && !state.round?.is_test && (
-            <button type="button" className="chip" aria-pressed={state.buzzers.on} onClick={() => run(state.buzzers.on ? "buzzers-off" : "buzzers-on")}>
-              {state.buzzers.on ? <BellOff /> : <Bell />} {state.buzzers.on ? "Izslēgt zummerus" : "Zummeri"}
-            </button>
-          )}
+          {tools}
         </div>
 
         {showSettings && (
@@ -322,11 +370,7 @@ export const ControlRoom = () => {
         {state.buzzers.on && (
           <div className="cr-buzz">
             <p>{state.buzzers.player ? <><b>{state.buzzers.player.name}</b> nospieda pirmais</> : "Gaidām, kurš nospiedīs pirmais…"}</p>
-            <div>
-              <button type="button" className="btn btn-right" disabled={!state.buzzers.player} onClick={() => run("buzz-right")}><Check /> Pareizi{state.round ? ` +${state.round.points}` : ""}</button>
-              <button type="button" className="btn btn-wrong" disabled={!state.buzzers.player} onClick={() => run("buzz-wrong")}><X /> Nepareizi</button>
-              <button type="button" className="btn" onClick={() => run("buzzers-clear")}><Undo2 /> Notīrīt</button>
-            </div>
+            {judge}
           </div>
         )}
         {secret && answering && <p className="cr-secret"><small>Redzi tikai tu</small> Pareizā atbilde: <b>{secret}</b></p>}

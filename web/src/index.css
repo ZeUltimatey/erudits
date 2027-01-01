@@ -466,6 +466,16 @@ body {
   .cr-next { font-size: 1.05rem; white-space: normal; }
 }
 
+/* ---------- host: audience view with a slim bar of controls ---------- */
+.present { display: flex; flex-direction: column; height: 100dvh; }
+.present-stage { flex: 1; min-height: 0; }
+.present-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; background: var(--ink-2); }
+.present-bar > div:not(.cr-transport) { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.present-bar .cr-transport { position: static; flex: 1; justify-content: flex-end; padding: 0; background: none; }
+.present-bar .cr-transport .btn { min-height: 2.75rem; }
+.present-bar .cr-next { flex: 0 1 19rem; }
+.present-bar > .btn-primary { margin-left: auto; }
+
 /* ---------- host: editor ---------- */
 .ed { min-height: 100dvh; }
 .ed > aside, .ed > main { padding: 1rem; }

@@ -158,6 +158,11 @@ const TestRound = ({
   useEffect(() => {
     if (closed) saveDraft();
   }, [closed]);
+  // A typed answer is sent after a short pause, without pressing anything.
+  useEffect(() => {
+    const timer = setTimeout(saveDraft, 800);
+    return () => clearTimeout(timer);
+  }, [draft]);
 
   const go = (to: number) => {
     saveDraft();
